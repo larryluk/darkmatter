@@ -26,4 +26,6 @@ SSH 隧道管理工具：把远程主机上的服务端口通过 SSH 隧道映�
 
 ## 当前版本
 
-**v1.1.6** — macOS / Windows / Android 三端新增应用内更新；各端版本号统一为 1.1.6（Android versionCode 6，macOS CFBundleVersion 116）。
+**v1.2.0** — 四端设置页底部新增「更多平台请访问 larryluk/darkmatter」链接入口；版本号统一 1.2.0（Android versionCode 7，macOS CFBundleVersion 120）。
+
+更多平台请访问 [larryluk/darkmatter](https://github.com/larryluk/darkmatter)。
