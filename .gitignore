@@ -1,0 +1,114 @@
+# 本仓库的 .gitignore 同时用于防止本机私密信息（签名材料、密钥、本机路径、个人测试环境）被误提交。
+# 新增个人文件前请确认它已被忽略；提交前用 `git status` / `git add -n .` 检查。
+
+# ===== 系统 / 编辑器 =====
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+Desktop.ini
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+__pycache__/
+*.pyc
+*.pyo
+
+# ===== 依赖与构建产物 =====
+node_modules/
+oh_modules/
+**/oh_modules/
+build/
+**/build/
+.build/
+.swiftpm/
+.hvigor/
+.hvigor-home/
+**/.hvigor/
+dist/
+**/dist/
+output/
+.gradle/
+.gradle-home/
+.gradle-dist/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+bin/
+**/bin/
+obj/
+**/obj/
+*.user
+*.suo
+.cxx/
+**/.cxx/
+.preview/
+**/.preview/
+*.class
+*.o
+*.obj
+
+# 注意：以下二进制是构建依赖，不能全局忽略：
+#   darkmatter/entry/src/main/cpp/third_party/openssl/**/*.a（OpenSSL 静态库）
+#   darkmatter-android/gradle/wrapper/gradle-wrapper.jar（Gradle Wrapper）
+
+# ===== 签名 / 密钥 / 凭据（绝不入库） =====
+cert/
+**/cert/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.p7b
+*.cer
+*.csr
+*.pem
+*.key
+keystore.properties
+secrets/
+**/secrets/
+.ssh/
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+*.local
+*.local.*
+.env
+.env.*
+
+# ===== 本机配置（含本机绝对路径） =====
+local.properties
+**/local.properties
+build-profile.local.json5
+**/build-profile.local.json5
+
+# ===== 个人临时 / 测试 / 证据目录 =====
+.shots/
+.testenv/
+.sshserver/
+.icon-candidates/
+.archify/
+.arkui-x/
+.arkui-x.bak/
+**/.arkui-x.bak/
+.workbuddy/
+.npm-cache/
+.dm-*.md
+.release-notes-*.md
+事故报告*.md
+*.tmp
+*.orig
+*.rej
+
+# 本地运行日志（QA 证据日志除外）
+*.log
+!**/docs/qa/*.log
+!**/docs/qa/**/*.log

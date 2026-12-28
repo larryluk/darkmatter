@@ -1,0 +1,616 @@
+DarkMatter Windows tests: live=enabled
+live fixture: host=172.16.123.1 ssh=2222 web=18080 raw=13300
+
+== validation ==
+PASS 端口 22 合法
+PASS 端口 65535 合法
+PASS 端口 1 合法
+PASS 端口 0 非法
+PASS 端口 65536 非法
+PASS 端口字母非法
+PASS 端口空非法
+PASS 端口负数非法
+PASS 端口混合字符非法
+PASS 端口 null 非法
+PASS 远程主机留空合法
+PASS 远程主机空白合法
+PASS IPv4 合法
+PASS IPv4 内网地址合法
+PASS 域名合法
+PASS 带连字符域名合法
+PASS IPv6 环回合法
+PASS 单段 abc 非法
+PASS 999.1.1.1 非法
+PASS 前导零 IPv4 非法
+PASS 空格非法
+PASS 空标签非法
+PASS 标签连字符开头非法
+PASS 标签连字符结尾非法
+PASS 远程主机默认 127.0.0.1
+PASS 远程主机去空白保留
+PASS 退避 2/4/8/8
+PASS 退避起始下限 2
+PASS 默认协议
+PASS 常见网页端口识别
+PASS 非网页端口识别
+PASS 网页端口与心跳选项常量
+PASS 运行时长格式
+PASS 运行时长小时格式
+PASS 指纹分组格式化
+PASS 指纹分组尾部
+PASS idleMinutes 0/负数归一化为 0
+PASS idleMinutes 1...1440 保留
+PASS idleMinutes 超上限归一化为 0
+PASS NewId 带前缀
+PASS NewId 唯一
+PASS NewId 隧道前缀
+PASS TodayString yyyy-MM-dd
+PASS ClockTime HH:mm:ss
+PASS 非法 themeMode 归一化为 system
+PASS 非法心跳间隔归一化为 10
+PASS 非法 idleMinutes 归一化为 0
+PASS PersistedState.Normalize 补齐空集合
+PASS Settings 默认值
+
+== state store ==
+PASS StatePath 位于指定目录
+PASS BackupPath 为 state.json.bak
+PASS 空目录 Load 返回 null
+PASS Save 写入 state.json
+PASS Save 后不残留临时文件
+PASS Load 读回状态
+PASS 主机持久化
+PASS 映射持久化
+PASS 隧道默认已停止
+PASS 设置持久化
+PASS 默认项持久化
+PASS 密钥元数据持久化
+PASS state.json 顶层 camelCase 字段
+PASS camelCase 字段序列化
+PASS settings camelCase 字段
+PASS state.json 不含私钥或 password 字段
+PASS 第二次 Save 生成 .bak 备份
+PASS .bak 保存上一版内容
+PASS Load 读取最新版
+PASS state.json 损坏时回退 .bak
+PASS 回退版本为上一版备份
+PASS 缺少 state.json 时读取 .bak
+PASS 空白 state.json 返回 null
+PASS 旧 state.json 缺 idleMinutes 兼容为 0
+PASS 非法 idleMinutes 归一化为 0
+PASS null 集合归一化
+PASS 默认目录位于 APPDATA\DarkMatter
+
+== secret store (MemorySecretStore) ==
+PASS Memory 未设置账号返回 null
+PASS Memory Set 返回 true
+PASS Memory Get 读回密文值
+PASS Memory 覆盖 Set 返回 true
+PASS Memory 覆盖后为新值
+PASS Memory 保存密钥条目
+PASS Memory AllAccounts 列出账号
+PASS Memory Delete 清除条目
+PASS Memory Delete 不存在的账号无副作用
+PASS 不同 Memory 实例隔离
+
+== secret store (DpapiSecretStore) ==
+PASS Dpapi 使用显式目录
+PASS Dpapi 缺失条目返回 null
+PASS Dpapi Set 成功
+PASS Dpapi 往返解密一致
+PASS Dpapi 以 .bin 文件落盘
+PASS Dpapi 落盘不含明文字符串
+PASS Dpapi 落盘为加密二进制
+PASS Dpapi 覆盖 Set 成功
+PASS Dpapi 覆盖后读到新值
+PASS Dpapi 保存密钥条目
+PASS Dpapi 读回密钥条目
+PASS Dpapi 新实例读回持久化密文
+PASS Dpapi Delete 后返回 null
+PASS Dpapi Delete 不存在账号无副作用
+PASS Dpapi 特殊账号名 Set 成功
+PASS Dpapi 特殊账号名读回一致
+PASS Dpapi 文件全部位于指定目录
+PASS Dpapi 使用 DM_SECRET_DIR 环境变量
+PASS Dpapi 环境变量目录读回密文
+
+== net util ==
+PASS 分配空闲本地端口
+PASS 空闲端口 allowLan=true 判定空闲
+PASS 空闲端口 allowLan=false 判定空闲
+PASS 监听后判定占用(0.0.0.0, allowLan=true)
+PASS 监听后判定占用(allowLan=false)
+PASS tcpCheck 命中监听端口
+PASS 关闭后端口空闲
+PASS tcpCheck 未监听端口返回 Refused (got=Refused)
+PASS tcpCheck 空主机返回 DnsFailure (got=DnsFailure)
+PASS LanIPAddress 别名一致
+PASS LanIpAddress 返回 IPv4 地址: 172.16.123.131
+PASS LanIpAddress 非 0.0.0.0
+PASS 仅 LAN 地址监听时 allowLan=true 判定占用
+PASS 仅 LAN 地址监听时 allowLan=false（仅 127.0.0.1）仍空闲
+PASS 仅 LAN 监听时 127.0.0.1 不可达
+PASS Sha256Fingerprint(null) 返回 null
+PASS Sha256Fingerprint 非法 base64 返回 null
+PASS Sha256Fingerprint 与 SHA256(hello) 一致
+PASS NetUtil.Sha256Fingerprint 与 KeyTools 指纹一致
+
+== probe service constants ==
+PASS ProbeService TCP/HTTP 超时 5s/6s
+PASS ProbeService HTTPS 超时 8s/10s
+PASS 连续失败阈值 3
+PASS ProbeResult 默认 timedOut=false webConclusive=true
+PASS ProbeResult 无参构造默认字段
+
+== probe failure tolerance ==
+PASS ProbeFailureTracker 默认 Limit=3
+PASS 连续失败 1 次不断开
+PASS 连续失败 2 次不断开
+PASS 连续失败 3 次断开
+PASS 成功一次清零
+PASS 清零后重新计数
+PASS 每条隧道计数独立
+PASS Reset 清除单条隧道计数
+PASS 自定义 Limit=2 首次不断开
+PASS 自定义 Limit=2 二次断开
+
+== probe extract title ==
+PASS ExtractTitle 基本解析
+PASS ExtractTitle 去空白并反转义
+PASS ExtractTitle 大小写不敏感
+PASS ExtractTitle 无 title 返回 null
+PASS ExtractTitle null 返回 null
+PASS ExtractTitle 截断到 80 字符 (got=80)
+
+== probe offline classification ==
+PASS 分配空闲本地端口
+PASS 本地端口拒绝连接为明确失败: alive=False timedOut=False conclusive=True err=无法连接本地端口
+PASS HTTP 响应超时标记 timedOut 且结论不明确: alive=True web=False timedOut=True conclusive=False
+PASS 非 HTTP 响应为明确非网页结论: alive=True web=False timedOut=False conclusive=True
+PASS HTTP 网页探测正常识别标题 (title=FileBrowser status=200 err=)
+PASS HTTP 探测状态码与协议
+PASS wantHttp=false 仅做 TCP 心跳: alive=True web=False err=
+PASS 无 title 的 HTTP 200 仍识别为网页 (title='网页服务')
+PASS 无 title 时标题为空或兜底 网页服务 (got='网页服务')
+
+== keys (KeyTools) ==
+PASS 生成 2048 位 RSA 密钥
+PASS 2048 位结果包含 Material
+PASS 生成 2048 位 bits 字段正确
+PASS 私钥为 PEM 文本
+PASS 2048 私钥为 PKCS#1 RSA PEM
+PASS 2048 公钥为 OpenSSH ssh-rsa 格式
+PASS 公钥无多余字段/注释
+PASS 指纹 SHA256: + 43 字符无填充
+PASS 指纹与公钥 blob SHA256 一致
+PASS 结果字段与 Material 一致
+PASS 2048 私钥 normalize 成功
+PASS 2048 导入同一私钥指纹一致
+PASS 2048 导入公钥一致
+PASS 2048 导入 bits 一致
+PASS 生成 3072 位 RSA 密钥
+PASS 3072 位结果包含 Material
+PASS 生成 3072 位 bits 字段正确
+PASS 私钥为 PEM 文本
+PASS 3072 私钥为 PKCS#1 RSA PEM
+PASS 3072 公钥为 OpenSSH ssh-rsa 格式
+PASS 公钥无多余字段/注释
+PASS 指纹 SHA256: + 43 字符无填充
+PASS 指纹与公钥 blob SHA256 一致
+PASS 结果字段与 Material 一致
+PASS 3072 私钥 normalize 成功
+PASS 3072 导入同一私钥指纹一致
+PASS 3072 导入公钥一致
+PASS 3072 导入 bits 一致
+PASS 生成 4096 位 RSA 密钥
+PASS 4096 位结果包含 Material
+PASS 生成 4096 位 bits 字段正确
+PASS 私钥为 PEM 文本
+PASS 4096 私钥为 PKCS#1 RSA PEM
+PASS 4096 公钥为 OpenSSH ssh-rsa 格式
+PASS 公钥无多余字段/注释
+PASS 指纹 SHA256: + 43 字符无填充
+PASS 指纹与公钥 blob SHA256 一致
+PASS 结果字段与 Material 一致
+PASS 4096 私钥 normalize 成功
+PASS 4096 导入同一私钥指纹一致
+PASS 4096 导入公钥一致
+PASS 4096 导入 bits 一致
+PASS normalize 容忍首尾空白
+PASS 非法长度 0 被拒绝
+PASS 非法长度 0 错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法长度 0 不返回密钥
+PASS 非法长度 512 被拒绝
+PASS 非法长度 512 错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法长度 512 不返回密钥
+PASS 非法长度 1024 被拒绝
+PASS 非法长度 1024 错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法长度 1024 不返回密钥
+PASS 非法长度 1234 被拒绝
+PASS 非法长度 1234 错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法长度 1234 不返回密钥
+PASS 非法长度 2047 被拒绝
+PASS 非法长度 2047 错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法长度 2047 不返回密钥
+PASS 非法长度 8192 被拒绝
+PASS 非法长度 8192 错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法长度 8192 不返回密钥
+PASS 空私钥错误文案: 请粘贴私钥内容
+PASS null 私钥报请粘贴
+PASS 无效文本导入错误文案: 私钥导入失败，请检查私钥内容
+PASS 公钥文本不能作为私钥导入
+PASS 伪造 PEM 头导入失败
+PASS GenerateAsync 2048 成功
+PASS NormalizeAsync 指纹一致
+
+== pem file validation ==
+PASS PemFileReader.MaxBytes == 128 KB
+PASS 空文件提示: 选中的文件内容为空
+PASS 空文件未取消且无内容
+PASS 大文件提示: 私钥文件过大，请选择 128 KB 以内的 PEM 文件
+PASS 恰好 128 KB 不报过大
+PASS 非文本提示(NUL): 选中的不是文本格式的私钥文件
+PASS 非法 UTF-8 报错: 选中的不是文本格式的私钥文件
+PASS 纯空白文本提示: 选中的不是文本格式的私钥文件
+PASS 读取有效私钥文件成功
+PASS 读取私钥文件并取名称: id_rsa_ok
+PASS 读取内容去除首尾空白
+PASS 大写 .PEM 扩展名同样去除: ID_ED25519
+PASS 无扩展名保留文件名: mykey
+PASS 缺失文件提示: 无法读取选中的文件，请重试
+
+== default keys ==
+PASS DefaultKeys.Origin 为 默认密钥
+PASS 生成 RSA 2048 测试密钥用于默认密钥扫描
+PASS scan 仅返回 2 个可用的未加密私钥 (got=2)
+PASS scan 按文件名排序
+PASS id 为 dk_ + 24 位十六进制
+PASS origin 为 默认密钥
+PASS a_ed25519 path 为绝对路径
+PASS a_ed25519 id 由完整路径 SHA256 前 24 位决定
+PASS a_ed25519 date 为 yyyy-MM-dd
+PASS a_ed25519 指纹为 SHA256 格式
+PASS a_ed25519 指纹与公钥 blob 一致
+PASS b_rsa path 为绝对路径
+PASS b_rsa id 由完整路径 SHA256 前 24 位决定
+PASS b_rsa date 为 yyyy-MM-dd
+PASS b_rsa 指纹为 SHA256 格式
+PASS b_rsa 指纹与公钥 blob 一致
+PASS 两次 scan 结果与 id 稳定
+PASS ED25519 派生公钥与 .pub 一致
+PASS ED25519 bits=256 (got=256)
+PASS ED25519 指纹匹配公钥
+PASS ED25519 公钥前缀
+PASS ED25519 公钥与 .pub 文件一致
+PASS RSA bits=2048 (got=2048)
+PASS RSA 派生公钥与生成结果一致
+PASS RSA 指纹与生成结果一致
+PASS RSA 公钥前缀
+PASS signature 稳定
+PASS signature 包含密钥文件名
+PASS 生成新增密钥 d_new
+PASS signature 在新增密钥后变化
+PASS 生成隐藏文件测试密钥
+PASS 跳过隐藏/加密/重复/非密钥/config/known_hosts/orphan pub/空文件 (got=3: a_ed25519,b_rsa,d_new)
+PASS 重复指纹去重并保持文件名排序 (got=a_ed25519,b_rsa,d_new)
+PASS 去重保留 b_rsa 而非 c_copy_rsa
+PASS 隐藏文件被跳过
+PASS reparse 符号链接被跳过
+PASS signature 在文件变化后不同
+PASS signature 在文件变化后稳定
+PASS 缺失目录 signature 含 missing 标记: missing:C:\Users\user\AppData\Local\Temp\dm-test-dk-scan-5dc222051eb54e918f7b95fc8dbfc384\does-not-exist
+PASS 缺失目录 scan 返回空
+PASS 缺失目录 signature 稳定
+
+== default keys (AppCore) ==
+PASS AppCore 加载默认密钥 scan 结果 (count=2)
+PASS GetKey 解析默认密钥
+PASS IsDefaultKey 识别默认密钥
+PASS 非默认 id 返回 false
+PASS GetKeyPrivate 读取默认私钥 PEM
+PASS GetKeyPrivate 返回文件原文
+PASS 默认私钥不写入 SecretStore (accounts=0)
+PASS Snapshot 含 defaultKeys 且 keys 为空
+PASS snapshot meta.keyCount 包含默认密钥
+PASS Snapshot meta.version 为 1.1.5
+PASS Snapshot meta.platform 为 Windows
+PASS 未知 id 私钥为空
+PASS 未知 id GetKey 为 null
+PASS state.json 已写入
+PASS state.json 不含私钥内容
+PASS state.json 不含默认密钥 id
+PASS 无变化时 RefreshDefaultKeys 返回 false
+PASS 新增密钥文件后 RefreshDefaultKeys 返回 true
+PASS refresh 更新 DefaultKeys (count=3)
+PASS 再次 refresh 无变化返回 false
+PASS DeleteKey 不删除默认密钥
+PASS DeleteKey(default) 发出提示 toast
+PASS CreateKeyAsync 创建用户密钥
+PASS 默认密钥 id 未进入 SecretStore
+PASS ClearCredentials 清空用户密钥
+PASS ClearCredentials 保留默认密钥
+PASS ClearCredentials 后默认密钥仍可用
+PASS ClearCredentials 后默认密钥仍未写入 SecretStore
+
+== appcore settings / theme / state ==
+PASS AppCore.Version 1.1.5
+PASS SystemDark 初始 false
+PASS 空目录初始状态为空
+PASS Settings 默认值
+PASS LanIp 已初始化: 172.16.123.131
+PASS Snapshot Meta 基础字段
+PASS 无会话无事件
+PASS SetThemeMode(dark) 生效
+PASS SetThemeMode 发出 StateEvent
+PASS 非法 themeMode 被忽略
+PASS SetHbSeconds(30) 生效并发出 StateEvent
+PASS 非法心跳间隔 15 被忽略
+PASS SetHbSeconds(60) 生效
+PASS SetDefaultLan(true) 生效
+PASS SetAutoReconnect(false) 生效
+PASS SetIdleMinutes(30) 生效
+PASS SetIdleMinutes(9999) 归一化为 0
+PASS SetIdleMinutes 恢复 30
+PASS SetSystemDark(true) 更新字段并发出 SystemThemeEvent
+PASS SetSystemDark(false) 恢复
+PASS 设置修改后已写入 state.json
+PASS state.json 包含 themeMode=dark
+PASS state.json 包含 hbSeconds=30
+PASS state.json 包含 idleMinutes=30
+PASS settings camelCase 字段
+PASS settings: state.json 不包含 SecretStore 中的任何密文值
+PASS settings: state.json 不含 PRIVATE KEY
+PASS 重启后设置从 state.json 恢复
+
+== appcore keys (create / import / delete) ==
+PASS CreateKey 空名称返回 KeyResult 失败
+PASS CreateKey 空名称 toast
+PASS 空名称不创建密钥
+PASS CreateKeyAsync(2048) 创建密钥 (count=1)
+PASS 密钥名称/位数正确
+PASS origin 为 应用内创建: 应用内创建
+PASS date yyyy-MM-dd
+PASS 指纹 SHA256 格式
+PASS 公钥 ssh-rsa 格式
+PASS 密钥 id 前缀 k
+PASS CreateKey 发出 KeyResult ok + keyId
+PASS CreateKey toast 密钥对已创建
+PASS CreateKey 发出 StateEvent 含新密钥
+PASS CreateKey 发出 KeyResult 事件
+PASS GetKey 找到用户密钥
+PASS GetKeyPrivate 返回私钥 PEM
+PASS 私钥保存在 SecretStore
+PASS state.json 保存公钥元数据
+PASS user key created: state.json 不包含 SecretStore 中的任何密文值
+PASS user key created: state.json 不含 PRIVATE KEY
+PASS 非法位数错误文案: 密钥长度仅支持 2048、3072 或 4096 位
+PASS 非法位数 toast
+PASS 非法位数不新增密钥
+PASS ImportKey 空名称错误
+PASS ImportKey 空 PEM 错误
+PASS 无效私钥导入错误文案: 私钥导入失败，请检查私钥内容
+PASS 无效私钥 toast
+PASS 无效导入不新增密钥
+PASS 生成用于导入的 2048 私钥
+PASS ImportKeyAsync 成功新增密钥
+PASS 导入的密钥存在
+PASS 导入 origin=导入, bits=2048
+PASS 导入指纹/公钥与归一化结果一致
+PASS 导入私钥存入 SecretStore
+PASS ImportKey 发出 KeyResult ok
+PASS ImportKey toast 已导入密钥 导入密钥
+PASS DeleteKey 删除用户密钥
+PASS 删除后 GetKeyPrivate 为空
+PASS DeleteKey toast 已删除密钥
+PASS DeleteKey 发出 StateEvent
+PASS 删除后 SecretStore 不保留该私钥
+PASS 重启后密钥元数据保留
+PASS 重启后从 SecretStore 读回用户私钥
+
+== appcore load reset (restart semantics) ==
+PASS 加载后主机 up 重置为 false
+PASS 加载后保留主机指纹与公钥数据
+PASS 加载后隧道状态归零为 off
+PASS 加载后隧道运行计数归零
+PASS 加载后探测/网页/错误清空
+PASS 加载后保留 lastUp 用于恢复提示
+PASS 加载后隧道配置保留
+PASS 加载后用户密钥元数据保留
+PASS 加载后设置保留
+PASS 加载后 Snapshot 一致且无会话
+
+== appcore network change grace/debounce ==
+PASS 网络断开宽限期内不拆 up 隧道
+PASS 网络恢复立即探测 up 隧道 (hb=0)
+PASS 网络恢复立即重置 down+retry 隧道 retryIn=0
+PASS 宽限期内恢复后不拆连接
+PASS 宽限期后仍不可用执行清理 (status=down, err=网络已断开)
+PASS 清理后 hb 归零
+
+== live ssh: connect password / host key prompt ==
+PASS 主机指纹为 SHA256 格式: SHA256:3UAsd2HiDlDiaZAQeVUCeJVooYbjnYGjwMdyDV46sK4
+PASS 首次连接 mismatch=false oldFingerprint 为空
+PASS 提示含主机名且新主机 hostId 为空
+PASS AnswerHostKey 发出 hostKeyResolved
+PASS 密码连接 connectState success
+PASS 连接步骤全部完成 [2,2,2]
+PASS 新主机连接 isNew=true
+PASS 新主机保存且 up=true
+PASS 主机地址/端口/用户/认证保存正确
+PASS 信任指纹保存为确认值
+PASS 保存主机公钥类型与数据
+PASS 连接成功 toast 已连接 测试甲
+PASS 发出含新主机的 StateEvent
+PASS 发出 connecting 阶段 connectState
+PASS Snapshot.Sessions 含 1 条控制会话
+PASS SessionInfo 主机字段正确
+PASS SessionInfo startedAt/uptime/tunnelCount
+PASS Meta 计数正确
+PASS state.json 已保存主机与指纹
+PASS connected host: state.json 不包含 SecretStore 中的任何密文值
+PASS connected host: state.json 不含 PRIVATE KEY
+PASS 密码写入 SecretStore
+PASS EditHost 发出 HostEditEvent
+PASS HostEdit 表单回填主机信息
+PASS HostEdit 表单回填已存密码
+PASS 运行中保存主机 toast 已保存，请重新连接主机
+PASS 保存后断开连接并更新名称
+PASS 保存后控制会话断开
+PASS 未连接保存主机 toast 主机信息已保存
+PASS StartConnectExisting 重新连接成功
+PASS StartConnectExisting 后 up=true
+PASS 已信任指纹不再弹确认
+PASS 重连成功 toast 使用新名称
+PASS 重复主机 toast 已存在相同主机，直接连接
+PASS 重复主机不新增
+PASS 重复主机直接连接成功
+PASS DisconnectHostSession 后 up=false
+PASS 断开会话 toast 已断开会话
+PASS 断开后 Sessions 为空
+
+== live ssh: wrong password / retry / connectToEdit ==
+PASS 错误密码 connectState failed
+PASS 错误密码提示文案: 密码认证失败，请检查用户名和密码
+PASS 失败事件 isNew=true
+PASS 连接失败不保存新主机
+PASS RetryConnect 重新发起并请求指纹确认
+PASS RetryConnect 复用 sessionId 并再次失败
+PASS ConnectToEdit 发出 HostEditEvent
+PASS ConnectToEdit 表单保留输入
+PASS 新主机失败后编辑 editingId 为空
+
+== live ssh: key auth connect ==
+PASS 生成 keyauth 密钥用于密钥认证
+PASS 密钥认证首次指纹确认
+PASS 密钥认证连接 connectState success
+PASS 密钥认证主机已保存并连接
+PASS 主机 auth=key 且 keyId 保存正确
+PASS 密钥认证连接成功 toast
+PASS key auth host: state.json 不包含 SecretStore 中的任何密文值
+PASS key auth host: state.json 不含 PRIVATE KEY
+
+== live tunnels: validation / conflicts / start / probe ==
+PASS 主机 up=true (隧道主机)
+PASS 未知主机 AddTunnel 失败: 映射参数无效
+PASS 远程端口 0 校验
+PASS 本地端口 65536 校验
+PASS 远程地址格式校验: 请输入有效的 IP 或域名，留空则为 127.0.0.1
+PASS 非法远程地址 toast
+PASS 非法映射不保存
+PASS 合法 web 映射 TunnelAdded ok
+PASS 映射加入列表
+PASS web 隧道 up 并完成探测 (status=up probe=done lastErr=)
+PASS 新隧道继承 autoReconnect 设置
+PASS HTTP 探测识别网页标题 FileBrowser: FileBrowser status=200
+PASS 端口对保存正确
+PASS 添加隧道 toast 隧道已开启，正在探测服务
+PASS 网页探测完成 toast
+PASS Snapshot.Events 记录隧道事件
+PASS 事件含 启动成功
+PASS 事件含 网页服务探测结论
+PASS 事件时间为 HH:mm:ss
+PASS 远程端口冲突校验: 远程端口 18080 已有映射
+PASS 本地端口冲突校验: 本地端口 62844 已被占用
+PASS 冲突映射不保存
+PASS 本地端口被其他程序占用校验: 本地端口已被占用，请更换本地端口
+PASS raw 映射添加成功
+PASS raw 隧道存在
+PASS raw 隧道 up 并探测完成 (probe=done lastErr=)
+PASS 非网页端口探测识别为非网页 (web=null)
+PASS 非网页探测完成 toast
+PASS StopTunnel 置 off
+PASS StopTunnel 清除运行时字段
+PASS StopTunnel toast 隧道已停止
+PASS StopTunnel 发出 StateEvent
+PASS StartTunnelAsync 返回 true
+PASS StartTunnel 后 up+探测完成
+PASS 已 up 再 StartTunnel 返回 true
+PASS SendHeartbeat toast 正在发送心跳
+PASS SendHeartbeat 发出 StateEvent
+PASS 停止状态心跳提示 隧道运行中才能发送心跳
+PASS ReconnectNow(up) 触发心跳 toast
+PASS ToggleRetry(false) 生效
+PASS ToggleRetry 持久化
+PASS ToggleRetry(true) 生效
+PASS BatchStart 启动 1 条 toast: 已启动 1 条隧道
+PASS BatchStart 后全部 up+done
+PASS BatchStart 全部已连接 toast
+PASS BatchStop toast 已停止 2 条隧道
+PASS BatchStop 全部 off
+PASS BatchStop 无运行项 toast
+PASS BatchStart 2 条 toast
+PASS BatchStart 2 条全部完成
+
+== live tunnels: restart reset / restore / clear creds / delete ==
+PASS 重启后主机保留且 up=false
+PASS 重启后隧道保留
+PASS 重启后隧道状态归零
+PASS 重启后 lastUp 保留用于恢复提示
+PASS 重启后会话与事件为空
+PASS RestoreLast toast 已启动 2 条隧道
+PASS RestoreLast 恢复连接并探测完成
+PASS 恢复后网页服务识别仍为 FileBrowser
+PASS 恢复后 Sessions 含 1 条会话
+PASS ClearCredentials toast 已清除所有凭据
+PASS ClearCredentials 保留主机与映射
+PASS ClearCredentials 停止会话与隧道
+PASS 清除凭据后连接失败提示 请填写密码: 请填写密码
+PASS 清除凭据后主机保留且未连接
+PASS DeleteTunnel 移除映射
+PASS DeleteTunnel toast 已删除映射
+PASS DeleteTunnel 清理事件日志
+PASS DeleteHost 移除主机及全部映射
+PASS DeleteHost toast 已删除主机
+PASS DeleteHost 后 Sessions 为空
+PASS DeleteHost 后本地转发端口已释放
+PASS state.json 不再包含已删除主机
+PASS DeleteHost 清除主机密码凭据
+
+== live tunnels: LAN forwarding on 0.0.0.0 ==
+PASS 主机 up=true (LAN主机)
+PASS LAN 映射添加成功
+PASS LAN 隧道 Lan=true
+PASS LAN 隧道 up 并探测完成 (status=up probe=done lastErr=)
+PASS LAN 隧道识别网页服务 FileBrowser
+PASS LAN 隧道 127.0.0.1 可达
+PASS LAN 模式 loopback 转发数据正确
+PASS 本机 LAN IP 可用: 172.16.123.131
+PASS LAN 隧道经 LAN IP 可达: 172.16.123.131:62897
+PASS LAN 模式经 LAN IP 转发数据正确
+PASS LAN 隧道停止后 0.0.0.0 端口释放
+
+== live ssh: host key mismatch / cancel / replace ==
+PASS 主机 up=true (指纹主机)
+PASS 断开后 up=false
+PASS 提示同时给出已信任指纹与当前指纹
+PASS mismatch 提示含主机信息
+PASS 取消指纹确认发出 hostKeyResolved
+PASS 取消后 connectState cancelled
+PASS 取消后主机仍未连接
+PASS 取消不修改信任指纹
+PASS 再次连接仍提示 mismatch
+PASS 替换信任后连接成功
+PASS 替换信任后 up=true
+PASS 替换后信任指纹更新为当前指纹
+PASS state.json 已更新为真实指纹
+
+== live ssh: tunnel host key mismatch / trust ==
+PASS 隧道指纹测试前已断开会话
+PASS 添加隧道成功（随后等待指纹确认）
+PASS 隧道 mismatch 提示指纹字段正确
+PASS 隧道指纹取消发出 hostKeyResolved
+PASS 取消后隧道 down 且不自动重连 (status=down retryIn=0)
+PASS 隧道取消不修改信任指纹
+PASS 信任隧道指纹后连接并启动隧道 (status=up probe=done lastErr=)
+PASS 隧道信任替换主机指纹
+PASS 隧道恢复后仍识别 FileBrowser
+
+== live ssh: idle session release ==
+PASS 设置空闲释放 1 分钟
+PASS 主机 up=true (空闲主机)
+PASS 空闲测试主机已连接
+PASS 空闲 1 分钟后自动释放控制会话
+PASS 空闲释放 toast
+PASS 空闲释放后 Sessions 为空
+
+RESULT passes=560 failures=0

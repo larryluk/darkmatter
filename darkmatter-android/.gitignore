@@ -1,0 +1,7 @@
+cert/signing/keystore.properties
+/local.properties
+/.gradle
+/.gradle-dist
+/.kotlin
+/app/build
+/build

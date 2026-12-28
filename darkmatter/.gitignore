@@ -1,0 +1,18 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+**/.test
+/.appanalyzer
+# 个人本机 / 生成物（与根 .gitignore 互补）
+cert/
+/build/
+entry/build/
+entry/.cxx/
+output/
+.workbuddy/
+.arkui-x.bak/
+.DS_Store

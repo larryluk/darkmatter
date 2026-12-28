@@ -1,0 +1,9 @@
+{
+  "name": "darkmatter-test-fixtures",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local mock SSH / HTTP / TCP servers used by DarkMatter macOS tests",
+  "dependencies": {
+    "ssh2": "^1.16.0"
+  }
+}

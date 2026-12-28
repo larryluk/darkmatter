@@ -1,0 +1,4 @@
+{
+  "ok": true,
+  "summary": "phase=A [\"PASS 首次连接为未知指纹确认 (mismatch=false)\",\"PASS 首次指纹为 SHA256 格式: SHA256:dxDdbCb27PUtBom+rM4+C0gblZbnTTyNYZWmiESiGZg\",\"PASS 指纹确认显示主机名\",\"PASS 信任后指纹保存为确认值\",\"PASS 保存主机公钥数据与类型\"]"
+}

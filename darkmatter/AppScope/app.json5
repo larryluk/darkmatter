@@ -1,0 +1,11 @@
+{
+  "app": {
+    "bundleName": "com.lazytools.wormhole",
+    "vendor": "example",
+    "versionCode": 1002001,
+    "versionName": "1.2.1",
+    "buildVersion": "9",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}

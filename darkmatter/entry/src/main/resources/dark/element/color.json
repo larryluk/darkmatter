@@ -1,0 +1,30 @@
+{
+  "color": [
+    { "name": "bg", "value": "#0D0F12" },
+    { "name": "surface", "value": "#16191D" },
+    { "name": "surface_2", "value": "#1E2227" },
+    { "name": "surface_3", "value": "#2A2F36" },
+    { "name": "line", "value": "#262B31" },
+    { "name": "line_2", "value": "#363C45" },
+    { "name": "text", "value": "#E9ECEF" },
+    { "name": "text_2", "value": "#9BA5B1" },
+    { "name": "text_3", "value": "#7C8693" },
+    { "name": "accent", "value": "#5B93FF" },
+    { "name": "accent_solid", "value": "#2F6FF0" },
+    { "name": "accent_soft", "value": "#172744" },
+    { "name": "ok", "value": "#34C77B" },
+    { "name": "ok_dot", "value": "#34C77B" },
+    { "name": "ok_soft", "value": "#12291E" },
+    { "name": "warn", "value": "#F0A43A" },
+    { "name": "warn_dot", "value": "#F0A43A" },
+    { "name": "warn_soft", "value": "#2C2212" },
+    { "name": "danger", "value": "#F26D6D" },
+    { "name": "danger_soft", "value": "#2E1A1A" },
+    { "name": "seg_on", "value": "#2C323A" },
+    { "name": "scrim", "value": "#94000000" },
+    { "name": "toast_bg", "value": "#E9ECEF" },
+    { "name": "toast_fg", "value": "#111418" },
+    { "name": "white", "value": "#FFFFFF" },
+    { "name": "start_window_background", "value": "#0D0F12" }
+  ]
+}
