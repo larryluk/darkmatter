@@ -4,8 +4,8 @@
 
 ## 许可
 
-- 本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)，**仅限个人/非商业用途，禁止商业使用**。
-- 提交 PR / Issue / 补丁即表示你同意你的贡献以同一许可（PolyForm Noncommercial 1.0.0）发布，并确认你有权这样做。
+- 本项目采用 [GNU AGPL-3.0](LICENSE)（GNU Affero General Public License v3.0）。
+- 提交 PR / Issue / 补丁即表示你同意你的贡献以同一许可（AGPL-3.0）发布，并确认你有权这样做。
 
 ## 开始之前
 

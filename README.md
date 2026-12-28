@@ -4,7 +4,7 @@
 
 > 当前版本：**v1.2.1** · 最新安装包见 [GitHub Releases](https://github.com/larryluk/darkmatter/releases/latest)
 
-> **许可提示**：本项目源码公开，但**仅限个人 / 非商业用途** —— [PolyForm Noncommercial License 1.0.0](LICENSE)，**禁止任何商业使用**。它属于 “source-available” 而非 OSI 定义的开源许可证；商业授权请联系作者。第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+> **许可**：本项目采用 **[GNU AGPL-3.0](LICENSE)**（GNU Affero General Public License v3.0）。允许自由使用、修改、分发与商业使用，但衍生作品（含通过网络向用户提供的服务）必须以同一许可开源；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 客户端一览
 
@@ -136,11 +136,12 @@ scripts/release/      发布辅助脚本（生成 update.json 清单）
 
 ## 许可
 
-本项目采用 **[PolyForm Noncommercial License 1.0.0](LICENSE)**：
+本项目采用 **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**，Copyright (c) 2026 DarkMatter authors。
 
-- ✅ 允许个人使用、学习研究、非商业项目与慈善/教育/政府等非商业组织使用；允许修改与分发（须附带许可与版权声明）。
-- ❌ **禁止任何商业用途**；商业使用需另行取得作者授权。
-- ⚠️ 该许可**不是** OSI 认证的开源许可（属于 source-available）。如果你需要标准开源许可（如 MIT / Apache-2.0），需由版权人另行决定。
+- ✅ 允许自由使用、学习、修改、分发，也允许**商业使用**（OSI 认证的开源许可）。
+- ⚠️ 强 copyleft：分发衍生作品，或通过网络向用户提供衍生作品的服务时，必须以 AGPL-3.0 公开对应源码（见许可证第 13 条）；分发时须保留许可与版权声明。
+- ✅ 含专利授权条款（第 11 条）。
+- 若要在不接受 AGPL 开源义务的场景下使用（如闭源商业产品 / 闭源 SaaS），需另行联系版权人取得商业授权（双许可）。
 - 第三方组件（如 libssh2、OpenSSL、SSH.NET、JSch、Compose 等）仍适用各自许可，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 贡献与文档

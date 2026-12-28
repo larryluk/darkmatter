@@ -31,4 +31,4 @@
 
 ## 许可
 
-- 仓库采用 PolyForm Noncommercial License 1.0.0（仅限个人/非商业使用，禁止商用），详见 `LICENSE`；第三方组件许可见 `THIRD-PARTY-NOTICES.md`。
+- 仓库采用 GNU AGPL-3.0（GNU Affero General Public License v3.0），详见 `LICENSE`；第三方组件许可见 `THIRD-PARTY-NOTICES.md`。

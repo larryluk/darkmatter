@@ -1,6 +1,6 @@
 # 第三方组件与许可
 
-本项目自身代码采用 PolyForm Noncommercial License 1.0.0（见 [`LICENSE`](LICENSE)）。以下第三方组件仍适用各自许可，其许可不因本项目许可而改变。
+本项目自身代码采用 GNU AGPL-3.0（GNU Affero General Public License v3.0，见 [`LICENSE`](LICENSE)）。以下第三方组件仍适用各自许可，其许可不因本项目许可而改变。
 
 ## 随源码 / 二进制分发
 
