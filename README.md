@@ -13,7 +13,7 @@
 | macOS | [`darkmatter-macos/`](darkmatter-macos/) | SwiftPM · AppKit + WKWebView + 系统 OpenSSH | GitHub Releases（`DarkMatter-<版本>-universal.dmg` 手动安装 / `DarkMatter-<版本>-macos.zip` 应用内更新） |
 | Windows | [`darkmatter-win/`](darkmatter-win/) | .NET Framework 4.8 · WinForms + WebView2 + SSH.NET | GitHub Releases（`DarkMatter-win-<版本>.zip`，解压即用） |
 | Android | [`darkmatter-android/`](darkmatter-android/) | Kotlin · Jetpack Compose + JSch | GitHub Releases（`DarkMatter-<版本>-android.apk`） |
-| HarmonyOS | [`darkmatter/`](darkmatter/) | ArkTS/ArkUI + C++ N-API（libssh2） | 华为应用市场（AppGallery） |
+| HarmonyOS | [`darkmatter-harmonyos/`](darkmatter-harmonyos/) | ArkTS/ArkUI + C++ N-API（libssh2） | 华为应用市场（AppGallery） |
 
 ## 下载
 
@@ -71,7 +71,7 @@ macOS、Windows、Android 三端内置应用内更新，不需要自建文件服
 ## 仓库结构
 
 ```
-darkmatter/           HarmonyOS 原生版（ArkTS/ArkUI + C++ N-API，libssh2 + OpenSSL）
+darkmatter-harmonyos/ HarmonyOS 原生版（ArkTS/ArkUI + C++ N-API，libssh2 + OpenSSL）
 darkmatter-macos/     macOS 原生版（SwiftPM：DarkMatterKit + AppKit/WKWebView 壳 + 系统 OpenSSH）
 darkmatter-win/       Windows 原生版（.NET Framework 4.8：DarkMatter.Core + WinForms/WebView2 壳 + SSH.NET）
 darkmatter-android/   Android 原生版（Kotlin + Jetpack Compose + JSch）
@@ -99,7 +99,7 @@ scripts/release/      发布辅助脚本（生成 update.json 清单）
   cd darkmatter-android
   JAVA_HOME=<jdk21> ./gradlew assembleRelease
   ```
-- HarmonyOS：使用 DevEco Studio 构建 HAP / APP，通过华为应用市场发布；签名配置请在本机 DevEco 中生成，不要提交 `signingConfigs`（见 `darkmatter/AGENTS.md`）。
+- HarmonyOS：使用 DevEco Studio 构建 HAP / APP，通过华为应用市场发布；签名配置请在本机 DevEco 中生成，不要提交 `signingConfigs`（见 `darkmatter-harmonyos/AGENTS.md`）。
 
 ## 发布一个版本
 
@@ -152,4 +152,4 @@ scripts/release/      发布辅助脚本（生成 update.json 清单）
 - macOS 适配/QA：[`darkmatter-macos/README.md`](darkmatter-macos/README.md) · [`darkmatter-macos/docs/`](darkmatter-macos/docs/)
 - Windows 适配/QA：[`darkmatter-win/README.md`](darkmatter-win/README.md) · [`darkmatter-win/docs/`](darkmatter-win/docs/)
 - Android：[`darkmatter-android/README.md`](darkmatter-android/README.md) · [`darkmatter-android/docs/`](darkmatter-android/docs/)
-- HarmonyOS：[`darkmatter/AGENTS.md`](darkmatter/AGENTS.md)
+- HarmonyOS：[`darkmatter-harmonyos/AGENTS.md`](darkmatter-harmonyos/AGENTS.md)

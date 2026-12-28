@@ -4,7 +4,7 @@
 
 这是一个单 Git 仓库，包含暗物质（DarkMatter）四个平台的原生客户端；各平台目录相互独立，各自有专门的 `AGENTS.md` / README，动手前先读对应文件：
 
-- `darkmatter/`：鸿蒙原生版（ArkTS/ArkUI + C++ N-API，bundle `com.lazytools.wormhole`），详见 `darkmatter/AGENTS.md`。
+- `darkmatter-harmonyos/`：鸿蒙原生版（ArkTS/ArkUI + C++ N-API，bundle `com.lazytools.wormhole`），详见 `darkmatter-harmonyos/AGENTS.md`。
 - `darkmatter-macos/`：macOS 原生版（SwiftPM，AppKit + WKWebView + 系统 OpenSSH），详见 `darkmatter-macos/AGENTS.md`。
 - `darkmatter-android/`：Android 原生版（Kotlin + Jetpack Compose + JSch），详见 `darkmatter-android/README.md` 与 `darkmatter-android/docs/`。
 - `darkmatter-win/`：Windows 原生版（.NET Framework 4.8，WinForms + WebView2 + SSH.NET），详见 `darkmatter-win/AGENTS.md`。
@@ -15,11 +15,11 @@
 
 - 产品规范与设计：根 `docs/DESIGN.md`、`docs/暗物质产品功能说明书.md` 是共享基准，`darkmatter-android/docs/`、`darkmatter-macos/docs/`、`darkmatter-win/docs/` 下有相同副本；修改前确认要改的是哪一份，避免只改副本。
 - QA 用例存在多份且内容已分叉：
-  - `darkmatter/tests/docs/` 是鸿蒙版 128 条用例（唯一配套 `darkmatter/tests/tools/sync_tracking.py`）。
+  - `darkmatter-harmonyos/tests/docs/` 是鸿蒙版 128 条用例（唯一配套 `darkmatter-harmonyos/tests/tools/sync_tracking.py`）。
   - 根 `docs/qa/` 与 `darkmatter-android/docs/qa/` 相同，为 127 条版本。
   - `darkmatter-macos/docs/qa/` 是 macOS 适配的 127 条版本，另有 `TEST-EXECUTION-TRACKING-macOS.csv` 与 `docs/QA-EXECUTION-REPORT-macOS.md`。
   - `darkmatter-win/docs/qa/` 是 Windows 适配版本，另有 `docs/QA-EXECUTION-REPORT-Windows.md`。
-  - 不要用一份覆盖另一份；更新鸿蒙用例后只在 `darkmatter/` 下运行 `python3 tests/tools/sync_tracking.py`（它只重写 `darkmatter/tests/docs/templates/TEST-EXECUTION-TRACKING.csv`）。
+  - 不要用一份覆盖另一份；更新鸿蒙用例后只在 `darkmatter-harmonyos/` 下运行 `python3 tests/tools/sync_tracking.py`（它只重写 `darkmatter-harmonyos/tests/docs/templates/TEST-EXECUTION-TRACKING.csv`）。
 - 真实测试不是默认脚手架：鸿蒙端 `entry/src/test`、`ohosTest` 只有 Hypium 示例，验收依据是 QA 用例文档；macOS 端用自研 `DarkMatterTestRunner`（非 XCTest，不要找 `swift test` 用例）。macOS 的 `scripts/run_e2e.sh` 会 `pkill DarkMatter` 并删除本机应用数据，运行前确认。
 
 ## 不入库的生成物与私密信息

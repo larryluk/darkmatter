@@ -54,7 +54,7 @@ obj/
 *.obj
 
 # 注意：以下二进制是构建依赖，不能全局忽略：
-#   darkmatter/entry/src/main/cpp/third_party/openssl/**/*.a（OpenSSL 静态库）
+#   darkmatter-harmonyos/entry/src/main/cpp/third_party/openssl/**/*.a（OpenSSL 静态库）
 #   darkmatter-android/gradle/wrapper/gradle-wrapper.jar（Gradle Wrapper）
 
 # ===== 签名 / 密钥 / 凭据（绝不入库） =====

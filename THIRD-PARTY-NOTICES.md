@@ -6,8 +6,8 @@
 
 | 组件 | 版本 | 位置 | 许可 |
 | --- | --- | --- | --- |
-| libssh2 | 1.11.1 | `darkmatter/entry/src/main/cpp/third_party/libssh2/` | BSD-3-Clause |
-| OpenSSL（arm64-v8a 静态库与头文件） | 3.0.13 | `darkmatter/entry/src/main/cpp/third_party/openssl/` | Apache-2.0 |
+| libssh2 | 1.11.1 | `darkmatter-harmonyos/entry/src/main/cpp/third_party/libssh2/` | BSD-3-Clause |
+| OpenSSL（arm64-v8a 静态库与头文件） | 3.0.13 | `darkmatter-harmonyos/entry/src/main/cpp/third_party/openssl/` | Apache-2.0 |
 | Gradle Wrapper | 9.9.4 | `darkmatter-android/gradle/wrapper/` | Apache-2.0（Gradle） |
 
 ## 构建时拉取的依赖（不随仓库分发）

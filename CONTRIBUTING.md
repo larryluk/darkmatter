@@ -18,7 +18,7 @@
 - macOS：`cd darkmatter-macos && bash scripts/build_app.sh release`；测试 `DM_SKIP_LIVE=1 swift run DarkMatterTestRunner`（更多见 `darkmatter-macos/README.md`）。
 - Windows：`cd darkmatter-win && bash scripts/build.sh`；测试见 `darkmatter-win/tests/README.md`。
 - Android：`cd darkmatter-android && ./gradlew assembleRelease`；更新逻辑自测见 `tools/updatelogic-test/run.sh`（见 `darkmatter-android/README.md`）。
-- HarmonyOS：用 DevEco Studio 构建；见 `darkmatter/AGENTS.md`。
+- HarmonyOS：用 DevEco Studio 构建；见 `darkmatter-harmonyos/AGENTS.md`。
 - 只提交与改动相关的文件；不要提交构建产物、依赖目录、签名材料与任何本机私密信息。
 
 ## 提交 PR
