@@ -266,6 +266,13 @@ svg{display:block}
 .sheet .row2{margin:16px 0 0}
 .sheet .btn.block{margin-top:16px}
 .sheet-actions{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+/* intranet web-service sync sheet */
+.sync-status{display:flex;align-items:center;gap:10px;padding:16px 4px 4px;font-size:14px;color:var(--text-2)}
+.sync-sum{padding:8px 4px 2px;font-size:13.5px;line-height:1.55;color:var(--text-2)}
+.sync-empty{padding:14px 4px 4px;font-size:14px;line-height:1.6;color:var(--text-2)}
+.sheet .sync-list{margin-top:12px}
+.sync-row{min-height:44px}
+.sync-row .tx b{font-weight:500}
 .pick{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;text-align:left}
 .pick + .pick{border-top:1px solid var(--line)}
 .pick:hover{background:var(--surface-2)}

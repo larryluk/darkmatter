@@ -468,6 +468,23 @@ namespace DarkMatter.App
                     SendEventObject(new { type = "intranetAdded", ok = intranetEvent.Ok, id = intranetEvent.Id ?? "", error = intranetEvent.Error ?? "" });
                     return;
                 }
+                var syncEvent = ev as IntranetSyncEvent;
+                if (syncEvent != null)
+                {
+                    SendEventObject(new
+                    {
+                        type = "intranetSync",
+                        done = syncEvent.Done,
+                        ok = syncEvent.Ok,
+                        error = syncEvent.Error ?? "",
+                        matched = syncEvent.Matched,
+                        added = syncEvent.Added,
+                        updated = syncEvent.Updated,
+                        discovered = syncEvent.Discovered,
+                        matches = syncEvent.Matches ?? new System.Collections.Generic.List<IntranetSyncMatch>()
+                    });
+                    return;
+                }
             }
             catch (Exception ex) { AppLog.Write("CoreEvent: " + ex); }
         }
@@ -966,7 +983,13 @@ namespace DarkMatter.App
                     {
                         var host = Str(body, "host") ?? "";
                         var port = Int(body, "port") ?? 0;
-                        RunCoreTask(delegate { return _core.AddIntranetAsync(host, port); });
+                        var name = Str(body, "name") ?? "";
+                        RunCoreTask(delegate { return _core.AddIntranetAsync(host, port, name); });
+                        break;
+                    }
+                case "syncIntranet":
+                    {
+                        RunCoreTask(delegate { return _core.SyncIntranetAsync(); });
                         break;
                     }
                 case "deleteIntranet":

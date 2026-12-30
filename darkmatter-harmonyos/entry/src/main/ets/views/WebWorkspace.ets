@@ -148,9 +148,6 @@ export struct WebTabView {
   }
 
   private shellTitle(): string {
-    if (this.pageTitle.length > 0) {
-      return this.pageTitle;
-    }
     return AppStore.webTabTitle(this.tunnelId);
   }
 

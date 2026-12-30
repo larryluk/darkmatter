@@ -24,7 +24,7 @@ function createMockBridge() {
   function findK(id) { for (var i = 0; i < keys.length; i++) if (keys[i].id === id) return keys[i]; return null; }
   function findI(id) { for (var i = 0; i < intranet.length; i++) if (intranet[i].id === id) return intranet[i]; return null; }
   function emitState() {
-    window.dmReceive({ type: 'state', state: { hosts: hosts, tunnels: tunnels, keys: keys, defaultKeys: defaultKeys, sessions: [], events: {}, intranet: intranet, settings: settings, meta: { version: '1.2.1', lanIp: '192.168.1.23', platform: 'macOS', hostCount: hosts.length, tunnelCount: tunnels.length, keyCount: keys.length + defaultKeys.length } } });
+    window.dmReceive({ type: 'state', state: { hosts: hosts, tunnels: tunnels, keys: keys, defaultKeys: defaultKeys, sessions: [], events: {}, intranet: intranet, settings: settings, meta: { version: '1.2.2', lanIp: '192.168.1.23', platform: 'macOS', hostCount: hosts.length, tunnelCount: tunnels.length, keyCount: keys.length + defaultKeys.length } } });
   }
   function toast(t) { window.dmReceive({ type: 'toast', text: t }); }
   function connData(s, phase, error) {
@@ -219,7 +219,7 @@ function createMockBridge() {
       setTimeout(function () {
         if (ap === 1) { window.dmReceive({ type: 'intranetAdded', ok: false, error: '该地址不是网页服务，无法创建' }); return; }
         seq++;
-        var item = { id: 'i' + seq, host: ah, port: ap, scheme: ap === 443 ? 'https' : 'http', title: '内网网页 ' + ap };
+        var item = { id: 'i' + seq, host: ah, port: ap, scheme: ap === 443 ? 'https' : 'http', title: '内网网页 ' + ap, name: String(p.name == null ? '' : p.name).trim(), sourceHostId: '', sourceTunnelId: '' };
         intranet.push(item); emitState();
         window.dmReceive({ type: 'intranetAdded', ok: true, id: item.id });
       }, 500);
@@ -228,6 +228,24 @@ function createMockBridge() {
     if (cmd === 'deleteIntranet') {
       for (var di = intranet.length - 1; di >= 0; di--) if (intranet[di].id === p.id) intranet.splice(di, 1);
       emitState(); toast('已删除内网网页'); return;
+    }
+    if (cmd === 'syncIntranet') {
+      setTimeout(function () {
+        var added = 0, updated = 0, found = null;
+        for (var si = 0; si < intranet.length; si++) if (intranet[si].sourceTunnelId === 't1') { found = intranet[si]; break; }
+        if (found) {
+          var changed = found.host !== '10.0.0.8' || found.title !== 'FileBrowser' || found.sourceHostId !== 'h1';
+          found.host = '10.0.0.8'; found.port = 8080; found.scheme = 'http'; found.title = 'FileBrowser'; found.sourceHostId = 'h1'; found.sourceTunnelId = 't1';
+          if (changed) updated++;
+        } else {
+          seq++;
+          intranet.push({ id: 'i' + seq, host: '10.0.0.8', port: 8080, scheme: 'http', title: 'FileBrowser', name: '', sourceHostId: 'h1', sourceTunnelId: 't1' });
+          added++;
+        }
+        if (added || updated) emitState();
+        window.dmReceive({ type: 'intranetSync', result: { ok: true, error: null, matched: [{ hostId: 'h1', hostName: 'prod-server', ip: '10.0.0.8' }], added: added, updated: updated, discovered: 1, summary: '发现 1 台匹配主机 · 新增 ' + added + ' 个网页服务 · 更新 ' + updated + ' 个', servicesByHost: [{ hostId: 'h1', ip: '10.0.0.8', names: ['文件服务'] }] } });
+      }, 700);
+      return;
     }
   }
   setInterval(function () {

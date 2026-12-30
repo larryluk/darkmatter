@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import DarkMatterKit
+import CryptoKit
 
 var failures = 0
 var passes = 0
@@ -567,7 +568,7 @@ func testNewFeatures() async {
     check(snapDec != nil && snapDec?.settings.idleMinutes == 30, "Snapshot 编码解码含 idleMinutes")
     check(snapDec?.events["t1"]?.count == 50, "Snapshot 编码解码含 events")
     check(snapDec?.sessions.count == 0, "无控制会话时 sessions 为空")
-    check(snapDec?.meta.version == core.version && core.version == "1.2.1", "Snapshot meta.version 为当前版本 1.2.1")
+    check(snapDec?.meta.version == core.version && core.version == "1.2.2", "Snapshot meta.version 为当前版本 1.2.2")
     core.deleteTunnel("t1")
     check(core.eventLog["t1"] == nil, "删除隧道清理事件日志")
 }
@@ -770,6 +771,266 @@ func testIntranetAndTunnelName() async {
 }
 
 @MainActor
+func testIntranetSync() async {
+    section("intranet sync subnet derivation")
+    check(IntranetSync.isScannableIPv4("192.168.1.5"), "正常内网 IPv4 可扫描")
+    check(IntranetSync.subnet24(forIPv4: "192.168.1.77") == "192.168.1.0/24", "所在 /24 推导")
+    check(IntranetSync.subnet24(forIPv4: "127.0.0.1") == nil, "127/8 排除")
+    check(IntranetSync.subnet24(forIPv4: "169.254.10.2") == nil, "169.254/16 排除")
+    check(IntranetSync.subnet24(forIPv4: "0.1.2.3") == nil, "0/8 排除")
+    check(IntranetSync.subnet24(forIPv4: "224.0.0.1") == nil, "组播地址排除")
+    check(IntranetSync.subnet24(forIPv4: "255.255.255.255") == nil, "广播地址排除")
+    check(IntranetSync.subnet24(forIPv4: "not-an-ip") == nil, "非法 IPv4 排除")
+    let derived = IntranetSync.scanSubnets(fromIPv4s: [
+        "192.168.2.5", "10.0.0.5", "10.0.0.200", "192.168.10.9", "172.16.3.4",
+        "127.0.0.1", "169.254.1.1", "0.0.0.0", "224.0.0.1", "255.255.255.255"
+    ])
+    check(derived == ["10.0.0.0/24", "172.16.3.0/24", "192.168.10.0/24", "192.168.2.0/24"],
+          "网段过滤+去重+字符串排序: " + derived.joined(separator: ","))
+    let many = (1...12).map { "10.0.\($0).5" }
+    let limited = IntranetSync.scanSubnets(fromIPv4s: many)
+    check(limited.count == 8 && limited == limited.sorted(), "网段去重排序后最多取 8 个 (got=\(limited.count))")
+    let targets = IntranetSync.targetsForSubnets(["10.0.0.0/24"], includeIPs: ["10.0.0.5"])
+    check(targets.count == 254 && targets.first == "10.0.0.1" && targets.last == "10.0.0.254", "每个 /24 扫描 a.b.c.1–254")
+    check(targets.contains("10.0.0.5"), "扫描范围包含本机 IP")
+
+    section("intranet sync trusted hosts and ssh ports")
+    let hNoFp = Host(id: "h0", name: "无指纹", addr: "10.0.0.2", port: 22, user: "u", auth: "password", hostKeyFingerprint: "   ")
+    let hA = Host(id: "ha", name: "NAS", addr: "10.0.1.5", port: 2222, user: "u", auth: "password", hostKeyFingerprint: "SHA256:AAA")
+    let hB = Host(id: "hb", name: "Web", addr: "10.0.1.6", port: 2222, user: "u", auth: "password", hostKeyFingerprint: "SHA256:BBB")
+    let hC = Host(id: "hc", name: "Alt", addr: "10.0.1.7", port: 2200, user: "u", auth: "password", hostKeyFingerprint: " SHA256:CCC ")
+    check(IntranetSync.trustedHosts([hNoFp, hA, hB, hC]).map { $0.id } == ["ha", "hb", "hc"],
+          "trustedHosts 要求 trim 后指纹非空并保持主机顺序")
+    check(IntranetSync.sshPorts(for: [hNoFp, hA, hB, hC]) == [22, 2222, 2200], "SSH 端口固定含 22 并按主机顺序去重")
+    let hBadPort = Host(id: "hx", name: "x", addr: "10.0.1.8", port: 70000, user: "u", auth: "password", hostKeyFingerprint: "SHA256:X")
+    check(IntranetSync.sshPorts(for: [hA, hBadPort]) == [22, 2222], "SSH 端口过滤非法端口")
+    let manyPortHosts = (0..<20).map { Host(id: "hp\($0)", name: "h\($0)", addr: "10.1.0.\($0 + 1)", port: 2000 + $0, user: "u", auth: "password", hostKeyFingerprint: "fp\($0)") }
+    let cappedPorts = IntranetSync.sshPorts(for: manyPortHosts)
+    check(cappedPorts.count == 16 && cappedPorts.first == 22 && cappedPorts.last == 2014, "SSH 端口最多取前 16 个且含 22")
+
+    section("intranet sync ssh-keyscan parse")
+    let scanText = [
+        "# 10.0.0.5:2222 SSH-2.0-OpenSSH_9.6",
+        "",
+        "[10.0.0.5]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITESTKEY1",
+        "[10.0.0.6]:2222 ssh-rsa AAAAB3NzaC1yc2EAAAATESTKEY2",
+        "10.0.0.7 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITESTKEY3",
+        "[10.0.0.8]:2222 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAITESTKEY4",
+        "bad line",
+        "[10.0.0.9]:2222 ssh-ed25519"
+    ].joined(separator: "\n")
+    let parsed = IntranetSync.parseKeyscanOutput(scanText, defaultPort: 2222)
+    check(parsed.count == 4, "ssh-keyscan 输出解析 4 条 (got=\(parsed.count))")
+    check(parsed[0].ip == "10.0.0.5" && parsed[0].port == 2222 && parsed[0].keyType == "ssh-ed25519" && parsed[0].keyData == "AAAAC3NzaC1lZDI1NTE5AAAAITESTKEY1",
+          "解析 [ip]:port 形式 host token")
+    check(parsed[1].ip == "10.0.0.6" && parsed[1].port == 2222 && parsed[1].keyType == "ssh-rsa", "解析 [ip]:port 的 rsa 行")
+    check(parsed[2].ip == "10.0.0.7" && parsed[2].port == 2222, "裸 ip host token 使用默认端口")
+    check(parsed[3].ip == "10.0.0.8" && parsed[3].keyType == "ecdsa-sha2-nistp256", "解析 ecdsa 行")
+    let p22 = IntranetSync.parseKeyscanOutput("10.0.0.9 ssh-ed25519 KEY22", defaultPort: 22)
+    check(p22.count == 1 && p22[0].ip == "10.0.0.9" && p22[0].port == 22, "22 端口裸 ip 解析")
+
+    section("intranet sync fingerprint match")
+    let blobA = Data("host-key-blob-A".utf8)
+    let blobB = Data("host-key-blob-B".utf8)
+    let b64A = blobA.base64EncodedString()
+    let b64B = blobB.base64EncodedString()
+    let fpA = IntranetSync.fingerprint(keyDataBase64: b64A) ?? ""
+    let fpB = IntranetSync.fingerprint(keyDataBase64: b64B) ?? ""
+    let expectedA = "SHA256:" + Data(SHA256.hash(data: blobA)).base64EncodedString().replacingOccurrences(of: "=", with: "")
+    check(fpA == expectedA && fpA.hasPrefix("SHA256:") && !fpA.contains("="), "指纹 = SHA256: + 无填充 Base64(SHA256(raw blob))")
+    let hostsM = [
+        Host(id: "hA", name: "NAS", addr: "10.0.1.5", port: 2222, user: "u", auth: "password", hostKeyFingerprint: fpA),
+        Host(id: "hEmpty", name: "无指纹", addr: "10.0.1.9", port: 22, user: "u", auth: "password", hostKeyFingerprint: ""),
+        Host(id: "hB", name: "Web", addr: "10.0.1.6", port: 2222, user: "u", auth: "password", hostKeyFingerprint: fpB),
+        Host(id: "hPadded", name: "Padded", addr: "10.0.1.8", port: 22, user: "u", auth: "password", hostKeyFingerprint: "  " + fpA + "  ")
+    ]
+    let found = [
+        IntranetFoundKey(ip: "10.0.0.10", port: 2222, keyType: "ssh-ed25519", keyData: b64A, fingerprint: fpA),
+        IntranetFoundKey(ip: "10.0.0.100", port: 2222, keyType: "ssh-ed25519", keyData: b64A, fingerprint: fpA),
+        IntranetFoundKey(ip: "10.0.0.9", port: 2222, keyType: "ssh-ed25519", keyData: b64A, fingerprint: fpA),
+        IntranetFoundKey(ip: "10.0.0.20", port: 2222, keyType: "ssh-rsa", keyData: b64B, fingerprint: fpB)
+    ]
+    let matches = IntranetSync.matchHosts(hosts: hostsM, found: found)
+    check(matches.map { $0.hostId } == ["hA", "hB", "hPadded"], "按已保存主机顺序匹配（无指纹主机不匹配）")
+    check(matches[0].ip == "10.0.0.9", "同一主机多 IP 取数值最小 IP（10.0.0.9 < 10.0.0.10 < 10.0.0.100）")
+    check(matches[0].hostName == "NAS" && matches[1].ip == "10.0.0.20", "匹配项含 hostId/hostName/ip")
+    check(matches[2].ip == "10.0.0.9", "已保存指纹 trim 后参与匹配")
+    check(IntranetSync.matchHosts(hosts: hostsM, found: []).isEmpty, "未发现指纹时无匹配")
+
+    section("intranet sync target host and dedupe")
+    let hostH = Host(id: "H", name: "NAS", addr: "NAS.local", port: 22, user: "u", auth: "password", hostKeyFingerprint: fpA)
+    let tEmpty = Tunnel(id: "t1", hostId: "H", rp: 8080, lp: 18080, rhost: "")
+    let tLoop = Tunnel(id: "t2", hostId: "H", rp: 8080, lp: 18081, rhost: " 127.0.0.1 ")
+    let tLocal = Tunnel(id: "t3", hostId: "H", rp: 8080, lp: 18082, rhost: "LOCALHOST")
+    let tAddr = Tunnel(id: "t4", hostId: "H", rp: 8081, lp: 18083, rhost: "nas.LOCAL")
+    let tRemote = Tunnel(id: "t5", hostId: "H", rp: 9000, lp: 18084, rhost: " 10.9.9.9 ")
+    check(IntranetSync.resolveTargetHost(tunnel: tEmpty, host: hostH, matchedIP: "10.0.0.9") == "10.0.0.9", "rhost 为空 -> 发现 IP")
+    check(IntranetSync.resolveTargetHost(tunnel: tLoop, host: hostH, matchedIP: "10.0.0.9") == "10.0.0.9", "rhost 127.0.0.1 -> 发现 IP")
+    check(IntranetSync.resolveTargetHost(tunnel: tLocal, host: hostH, matchedIP: "10.0.0.9") == "10.0.0.9", "rhost localhost（不区分大小写）-> 发现 IP")
+    check(IntranetSync.resolveTargetHost(tunnel: tAddr, host: hostH, matchedIP: "10.0.0.9") == "10.0.0.9", "rhost 等于 H.addr（不区分大小写）-> 发现 IP")
+    check(IntranetSync.resolveTargetHost(tunnel: tRemote, host: hostH, matchedIP: "10.0.0.9") == "10.9.9.9", "其他 rhost 保留 trim 后的值")
+    let matchH = [IntranetMatch(hostId: "H", hostName: "NAS", ip: "10.0.0.9")]
+    let reqs = IntranetSync.planRequests(hosts: [hostH], tunnels: [tEmpty, tLoop, tLocal, tAddr, tRemote], matches: matchH)
+    check(reqs.count == 3, "本轮按 targetHost.lower:port 去重 (got=\(reqs.count))")
+    check(reqs.map { $0.targetHost + ":" + String($0.targetPort) } == ["10.0.0.9:8080", "10.0.0.9:8081", "10.9.9.9:9000"], "去重后目标顺序")
+    check(reqs[0].tunnelId == "t1" && reqs[0].hostId == "H", "去重保留先出现的隧道")
+
+    section("intranet sync upsert")
+    var idSeq = 0
+    let nextId = { () -> String in idSeq += 1; return "i_new_" + String(idSeq) }
+    let reqNew = IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t1", fallbackTitle: "隧道网页", targetHost: "10.0.0.9", targetPort: 8080)
+    let rNew = IntranetSync.upsert(existing: [], request: reqNew, probe: IntranetSyncProbe(scheme: "http", title: "NAS 首页"), newId: nextId)
+    check(rNew.added == 1 && rNew.updated == 0 && rNew.services.count == 1, "upsert 新增计数")
+    let created = rNew.services[0]
+    check(created.id == "i_new_1" && created.host == "10.0.0.9" && created.port == 8080 && created.scheme == "http" && created.title == "NAS 首页" && created.name == "" && created.sourceHostId == "H" && created.sourceTunnelId == "t1",
+          "upsert 新增字段（name 为空，title 为探测标题）")
+    let reqFallback = IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t2", fallbackTitle: "后台", targetHost: "10.0.0.10", targetPort: 8081)
+    let rFb = IntranetSync.upsert(existing: [], request: reqFallback, probe: IntranetSyncProbe(scheme: "https", title: ""), newId: nextId)
+    check(rFb.services.first?.title == "后台" && rFb.services.first?.scheme == "https", "探测标题为空时回退 T.web.title")
+    let existingTunnel = IntranetService(id: "i_old", host: "10.0.0.5", port: 8080, scheme: "http", title: "旧标题", name: "我的服务", sourceHostId: "H", sourceTunnelId: "t1")
+    let rUpd = IntranetSync.upsert(existing: [existingTunnel], request: reqNew, probe: IntranetSyncProbe(scheme: "https", title: "新标题"), newId: nextId)
+    check(rUpd.added == 0 && rUpd.updated == 1 && rUpd.services.count == 1, "sourceTunnelId 命中原地更新计数")
+    let upd = rUpd.services[0]
+    check(upd.id == "i_old" && upd.host == "10.0.0.9" && upd.port == 8080 && upd.scheme == "https" && upd.title == "新标题" && upd.sourceHostId == "H" && upd.name == "我的服务",
+          "原地更新 IP/协议/标题，保留 id 与 name")
+    let rSame = IntranetSync.upsert(existing: rUpd.services, request: reqNew, probe: IntranetSyncProbe(scheme: "https", title: "新标题"), newId: nextId)
+    check(rSame.added == 0 && rSame.updated == 0 && rSame.services == rUpd.services, "相同结果再次 upsert 不计 added/updated")
+    let manual = IntranetService(id: "i_manual", host: "10.0.0.9", port: 8080, scheme: "http", title: "手工标题", name: "手工命名")
+    let reqAdopt = IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t9", fallbackTitle: "", targetHost: "10.0.0.9", targetPort: 8080)
+    let rAdopt = IntranetSync.upsert(existing: [manual], request: reqAdopt, probe: IntranetSyncProbe(scheme: "https", title: "探测标题"), newId: nextId)
+    check(rAdopt.added == 0 && rAdopt.updated == 1 && rAdopt.services.count == 1, "同地址手工条目被采纳而非新增")
+    let adopted = rAdopt.services[0]
+    check(adopted.id == "i_manual" && adopted.sourceHostId == "H" && adopted.sourceTunnelId == "t9" && adopted.scheme == "https" && adopted.title == "探测标题" && adopted.name == "手工命名",
+          "采纳写入 sourceHostId/sourceTunnelId 并更新 scheme/title，name 不动")
+    let manualUpper = IntranetService(id: "i_manual2", host: "NAS.LOCAL", port: 8080, scheme: "http", title: "旧", name: "保留名")
+    let reqAdoptCase = IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t10", fallbackTitle: "", targetHost: "nas.local", targetPort: 8080)
+    let rAdoptCase = IntranetSync.upsert(existing: [manualUpper], request: reqAdoptCase, probe: IntranetSyncProbe(scheme: "http", title: "新"), newId: nextId)
+    check(rAdoptCase.added == 0 && rAdoptCase.updated == 1 && rAdoptCase.services[0].id == "i_manual2" && rAdoptCase.services[0].name == "保留名", "同地址采纳不区分大小写且不改 name")
+
+    section("intranet sync apply / skip / preserve")
+    let manualOther = IntranetService(id: "i_keep", host: "192.168.50.10", port: 9090, scheme: "http", title: "未扫到保留", name: "老服务")
+    let manualSame = IntranetService(id: "i_adopt", host: "10.0.0.12", port: 8082, scheme: "http", title: "", name: "手工")
+    let reqsApply = [
+        IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t1", fallbackTitle: "", targetHost: "10.0.0.9", targetPort: 8080),
+        IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t2", fallbackTitle: "", targetHost: "10.0.0.11", targetPort: 8081),
+        IntranetSyncRequest(hostId: "H", hostName: "NAS", tunnelId: "t3", fallbackTitle: "网页", targetHost: "10.0.0.12", targetPort: 8082)
+    ]
+    var seq2 = 0
+    let applied = IntranetSync.apply(existing: [manualOther, manualSame], requests: reqsApply,
+                                     probes: [IntranetSyncProbe(scheme: "http", title: "服务A"), nil, IntranetSyncProbe(scheme: "http", title: "")],
+                                     idGenerator: { seq2 += 1; return "i_apply_" + String(seq2) })
+    check(applied.services.count == 3, "探测失败跳过不创建、未扫到保留 (got=\(applied.services.count))")
+    check(applied.added == 1 && applied.updated == 1, "apply 统计 added=1 updated=1 (got a=\(applied.added) u=\(applied.updated))")
+    check(applied.services.first(where: { $0.id == "i_keep" }) == manualOther, "未扫到条目原样保留")
+    let appliedAdopt = applied.services.first(where: { $0.id == "i_adopt" })
+    check(appliedAdopt?.sourceHostId == "H" && appliedAdopt?.sourceTunnelId == "t3" && appliedAdopt?.name == "手工" && appliedAdopt?.title == "网页",
+          "采纳同地址条目且 name 不变、探测空标题回退 T.web.title")
+    check(applied.services.contains(where: { $0.id == "i_apply_1" && $0.title == "服务A" && $0.name == "" && $0.sourceHostId == "H" && $0.sourceTunnelId == "t1" }),
+          "新增条目 title=探测标题 name 为空")
+    check(!applied.services.contains(where: { $0.sourceTunnelId == "t2" }), "探测失败的隧道不创建、不更新")
+
+    section("intranet sync display names")
+    var tunnelNamed = Tunnel(id: "tn", hostId: "H", rp: 8080, lp: 18080, name: "  隧道服务  ")
+    tunnelNamed.web = WebInfo(title: "网页标题", scheme: "http", status: 200)
+    var tunnelUnnamed = Tunnel(id: "tu", hostId: "H", rp: 8080, lp: 18080, name: "   ")
+    tunnelUnnamed.web = WebInfo(title: "  Web 标题 ", scheme: "http", status: 200)
+    let tunnelPlain = Tunnel(id: "tp", hostId: "H", rp: 8080, lp: 18080, name: "")
+    check(IntranetSync.tunnelDisplayName(tunnelNamed) == "隧道服务", "隧道展示名优先 tunnel.name")
+    check(IntranetSync.tunnelDisplayName(tunnelUnnamed) == "Web 标题", "隧道名为空回退 web.title")
+    check(IntranetSync.tunnelDisplayName(tunnelPlain) == "", "无 name 与 web.title 返回空（沿用现有默认显示）")
+    let svcName = IntranetService(id: "i1", host: "10.0.0.9", port: 8080, title: "网页标题", name: "  我的 NAS  ", sourceTunnelId: "tn")
+    check(IntranetSync.intranetDisplayName(svcName, tunnels: [tunnelNamed]) == "我的 NAS", "内网展示名优先 name")
+    let svcTunnel = IntranetService(id: "i2", host: "10.0.0.9", port: 8081, title: "网页标题", name: "  ", sourceTunnelId: "tn")
+    check(IntranetSync.intranetDisplayName(svcTunnel, tunnels: [tunnelNamed]) == "隧道服务", "name 为空回退来源隧道名")
+    var tunnelNoName = Tunnel(id: "tempty", hostId: "H", rp: 8080, lp: 18080, name: " ")
+    tunnelNoName.web = WebInfo(title: "网页标题", scheme: "http", status: 200)
+    let svcTitle = IntranetService(id: "i3", host: "10.0.0.9", port: 8082, title: " 网页标题 ", name: "", sourceTunnelId: "tempty")
+    check(IntranetSync.intranetDisplayName(svcTitle, tunnels: [tunnelNoName]) == "网页标题", "来源隧道名为空回退 title（不取 web.title）")
+    let svcMissingTunnel = IntranetService(id: "i4", host: "10.0.0.9", port: 8083, title: "标题", name: "", sourceTunnelId: "missing")
+    check(IntranetSync.intranetDisplayName(svcMissingTunnel, tunnels: []) == "标题", "来源隧道不存在回退 title")
+    let svcFallback = IntranetService(id: "i5", host: "10.0.0.9", port: 8084, title: "   ", name: "", sourceTunnelId: "")
+    check(IntranetSync.intranetDisplayName(svcFallback, tunnels: []) == "10.0.0.9:8084", "name/title 均为空回退 host:port")
+    let svcWhitespaceName = IntranetService(id: "i6", host: "10.0.0.9", port: 8085, title: "T", name: "   ", sourceTunnelId: "")
+    check(IntranetSync.intranetDisplayName(svcWhitespaceName, tunnels: []) == "T", "纯空白 name 回退 title")
+
+    section("intranet sync legacy state decode")
+    let oldSvc = #"{"id":"i_old","host":"192.168.1.10","port":8080,"scheme":"http","title":"旧标题"}"#.data(using: .utf8)!
+    let oldSvcDec = try? JSONDecoder().decode(IntranetService.self, from: oldSvc)
+    check(oldSvcDec?.name == "" && oldSvcDec?.sourceHostId == "" && oldSvcDec?.sourceTunnelId == "" && oldSvcDec?.title == "旧标题",
+          "旧 IntranetService JSON 缺新字段默认空串")
+    let newSvc = IntranetService(id: "i_new", host: "10.0.0.9", port: 8080, scheme: "https", title: "标题", name: "服务名", sourceHostId: "h1", sourceTunnelId: "t1")
+    let newData = try? JSONEncoder().encode(newSvc)
+    let newObj = newData.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+    check(newObj?["name"] as? String == "服务名" && newObj?["sourceHostId"] as? String == "h1" && newObj?["sourceTunnelId"] as? String == "t1",
+          "IntranetService 新字段 JSON 键为 camelCase")
+    check(newData.flatMap { try? JSONDecoder().decode(IntranetService.self, from: $0) } == newSvc, "IntranetService 新字段编码解码往返")
+    let oldState = #"{"hosts":[],"tunnels":[],"keys":[],"settings":{},"intranet":[{"id":"i_old","host":"192.168.1.10","port":8080,"scheme":"http","title":"旧标题"}]}"#.data(using: .utf8)!
+    let oldStateDec = try? JSONDecoder().decode(PersistedState.self, from: oldState)
+    check(oldStateDec?.intranet.first?.name == "" && oldStateDec?.intranet.first?.sourceHostId == "" && oldStateDec?.intranet.first?.sourceTunnelId == "" && oldStateDec?.intranet.first?.title == "旧标题",
+          "旧 state.json 内网条目兼容解码")
+
+    section("intranet sync messages & core name")
+    check(IntranetSync.noTrustedMessage == "没有已信任指纹的主机，请先连接一次主机确认指纹" &&
+          IntranetSync.noSubnetMessage == "未找到可扫描的内网网段" &&
+          IntranetSync.noMatchMessage == "未发现与已保存主机指纹一致的内网设备" &&
+          IntranetSync.busyMessage == "内网同步正在进行中，请稍候…" &&
+          IntranetSync.scanningText == "正在扫描内网网段…", "同步统一文案")
+    check(IntranetSync.summary(matched: 2, added: 3, updated: 1) == "发现 2 台匹配主机 · 新增 3 个网页服务 · 更新 1 个网页服务", "同步摘要文案")
+    let syncCoreDir = tempDir("intranet-sync-core-state")
+    let syncSshDir = tempDir("intranet-sync-core-ssh")
+    defer {
+        try? FileManager.default.removeItem(at: syncCoreDir)
+        try? FileManager.default.removeItem(at: syncSshDir)
+    }
+    let syncCore = AppCore(directory: syncCoreDir, secrets: MemorySecretStore(), sshDirectory: syncSshDir)
+    var syncResult: IntranetSyncResult?
+    var syncAddError: String?
+    syncCore.onEvent = { ev in
+        if case .intranetSync(let r) = ev { syncResult = r }
+        if case .intranetAdded(let ok, _, let error) = ev, !ok { syncAddError = error }
+    }
+    await syncCore.syncIntranet()
+    check(syncResult?.ok == false && syncResult?.error == IntranetSync.noTrustedMessage, "无已信任指纹主机 -> 统一错误文案")
+    check(syncCore.intranet.isEmpty, "无已信任指纹主机不修改内网条目")
+    syncResult = nil
+    syncCore.intranetSyncing = true
+    await syncCore.syncIntranet()
+    check(syncResult?.ok == false && syncResult?.error == IntranetSync.busyMessage,
+          "同步进行中再次触发 -> 立即回错误事件（前端不会停在 running 态）")
+    check(syncCore.intranetSyncing, "同步进行中再次触发 -> 不复位进行中标记")
+    syncCore.intranetSyncing = false
+    syncCore.hosts = [Host(id: "h_plain", name: "n", addr: "127.0.0.1", port: 22, user: "u", auth: "password", hostKeyFingerprint: "   ")]
+    syncResult = nil
+    await syncCore.syncIntranet()
+    check(syncResult?.error == IntranetSync.noTrustedMessage, "空白指纹主机不计入已信任")
+    if let webPort = startTestHTTPServer(response: "HTTP/1.1 200 OK\r\nContent-Length: 38\r\nConnection: close\r\n\r\n<html><title>FileBrowser</title></html>", stall: 0) {
+        await syncCore.addIntranet(host: "127.0.0.1", port: webPort, name: "  NAS 面板  ")
+        check(syncCore.intranet.count == 1, "addIntranet 带服务名成功 (err=" + (syncAddError ?? "nil") + ")")
+        let saved = syncCore.intranet.first(where: { $0.port == webPort })
+        check(saved?.name == "NAS 面板" && saved?.title == "FileBrowser" && saved?.sourceHostId == "" && saved?.sourceTunnelId == "",
+              "addIntranet 保存 trim 后的服务名，title 仍为探测到的网页标题")
+        let reloadedCore = AppCore(directory: syncCoreDir, secrets: MemorySecretStore(), sshDirectory: syncSshDir)
+        check(reloadedCore.intranet.first?.name == "NAS 面板" && reloadedCore.intranet.first?.title == "FileBrowser", "服务名持久化到 state.json")
+        syncCore.deleteIntranet(saved?.id ?? "")
+        check(syncCore.intranet.isEmpty, "deleteIntranet 后为空")
+        if let webPort2 = startTestHTTPServer(response: "HTTP/1.1 200 OK\r\nContent-Length: 38\r\nConnection: close\r\n\r\n<html><title>FileBrowser</title></html>", stall: 0) {
+            await syncCore.addIntranet(host: "127.0.0.1", port: webPort2, name: "   ")
+            check(syncCore.intranet.count == 1, "二次 addIntranet 空服务名成功 (err=" + (syncAddError ?? "nil") + ")")
+            check(syncCore.intranet.first?.name == "" && syncCore.intranet.first?.title == "FileBrowser", "服务名纯空白存为空串")
+            let finalSvc = syncCore.intranet.first
+            check(finalSvc.map { IntranetSync.intranetDisplayName($0, tunnels: syncCore.tunnels) } == "FileBrowser", "服务名为空展示回退网页标题")
+            let svcData = finalSvc.flatMap { try? JSONEncoder().encode($0) }
+            let svcObj = svcData.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            check(svcObj?["name"] as? String == "" && svcObj?["title"] as? String == "FileBrowser", "旧式调用 name 存空串，网页标题不写入 name")
+        } else {
+            check(false, "启动第二个本地 HTTP 测试服务")
+        }
+    } else {
+        check(false, "启动本地 HTTP 测试服务")
+    }
+}
+
+@MainActor
 func testUpdateManager() async {
     section("update")
     check(UpdateVersion.compare("1.1.10", "1.1.9") == 1, "版本比较 1.1.10 > 1.1.9")
@@ -869,6 +1130,7 @@ struct TestRunner {
         await testUnit()
         await testNewFeatures()
         await testIntranetAndTunnelName()
+        await testIntranetSync()
         await testUpdateManager()
         await testWeakNetwork()
         let env = ProcessInfo.processInfo.environment

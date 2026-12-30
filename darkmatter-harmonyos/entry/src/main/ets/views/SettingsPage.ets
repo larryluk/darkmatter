@@ -29,7 +29,7 @@ export struct SettingsPage {
     try {
       return bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
     } catch (e) {
-      return '1.2.1';
+      return '1.2.2';
     }
   }
 

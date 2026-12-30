@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
-$version = '1.2.1'
+$version = '1.2.2'
 $config = if ($env:CONFIG) { $env:CONFIG } else { 'Release' }
 dotnet build src\DarkMatter.Core\DarkMatter.Core.csproj -c $config --nologo
 dotnet build src\DarkMatter.App\DarkMatter.App.csproj -c $config --nologo

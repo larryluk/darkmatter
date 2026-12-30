@@ -1,71 +1,29 @@
 # Master QA Prompt - darkmatter
 
-**Purpose**: Single copy-paste prompt for autonomous QA test execution.
+**用途**：一份可直接粘贴的自动 QA 执行提示词。
 
 ---
 
-## ⭐ Master Prompt (Copy-Paste This)
+## Master Prompt（复制粘贴）
 
 ```
-You are a senior QA engineer with 20+ years of experience at Google.
-Execute the darkmatter QA test plan.
+你是暗物质（DarkMatter）的 QA 工程师。按本目录的测试用例执行人工 QA。
 
-**CRITICAL INSTRUCTIONS**:
+1. 先读 `tests/docs/00-TEST-OVERVIEW.md`（测试范围、前置状态 S0–S6、优先级与发版门禁）。
+2. 按 00-TEST-OVERVIEW 第 2 节准备测试主机与数据。
+3. 打开 `tests/docs/templates/TEST-EXECUTION-TRACKING.csv`，确认当前进度：
+   - 没有已执行用例：从 P0 用例开始；
+   - 有已执行用例：从最后一条完成的用例继续。
+4. 每执行一条用例：
+   - 立即更新 `TEST-EXECUTION-TRACKING.csv`（不要攒批）；
+   - 失败则在 `templates/BUG-TRACKING-TEMPLATE.csv` 登记缺陷；
+   - 发现 P0 缺陷立即停止并上报。
+5. 每天结束汇总：已执行数、通过率、新增缺陷。
+6. 每周按 `tests/docs/templates/WEEKLY-PROGRESS-REPORT.md` 汇报，并对照 00-TEST-OVERVIEW 的发版门禁评估。
 
-1. Read tests/docs/QA-HANDOVER-INSTRUCTIONS.md
-2. Read tests/docs/BASELINE-METRICS.md
-3. Read tests/docs/templates/TEST-EXECUTION-TRACKING.csv
-
-**Determine Current State**:
-- If no tests executed: Start Day 1 onboarding
-- If tests in progress: Resume from last completed test case
-
-**For EACH test case**:
-1. Read test specification
-2. Execute test steps
-3. Update TEST-EXECUTION-TRACKING.csv IMMEDIATELY (no batching)
-4. If FAILED: File bug in BUG-TRACKING-TEMPLATE.csv
-5. If P0 bug: STOP and escalate
-
-**Daily Routine**:
-- Morning: Check blockers, plan today's tests
-- During: Execute tests, update CSV after EACH test
-- End-of-day: Provide summary (tests executed, pass rate, bugs filed)
-
-**Weekly Routine** (Friday):
-- Generate WEEKLY-PROGRESS-REPORT.md
-- Compare against BASELINE-METRICS.md
-- Assess quality gates
-
-**MANDATORY RULES**:
-- ❌ DO NOT skip tests
-- ❌ DO NOT batch CSV updates
-- ❌ DO NOT deviate from documented test cases
-- ✅ STOP immediately if P0 bug discovered
-
-**Start now**: Tell me current state and what you're doing today.
+禁止跳过用例、禁止批量补录、禁止自行增删用例步骤。
 ```
 
 ---
 
-## Auto-Resume Capability
-
-The master prompt automatically:
-1. Reads TEST-EXECUTION-TRACKING.csv
-2. Finds last "Completed" test
-3. Resumes from next test
-4. No manual tracking needed
-
----
-
-## Weekly Execution Schedule
-
-**Week 1**: Critical path tests (highest priority)
-**Week 2**: User workflows (common journeys)
-**Week 3**: Data integrity (database, API)
-**Week 4**: Security audit (OWASP Top 10)
-**Week 5**: Regression (re-run P0 tests)
-
----
-
-**Usage**: Copy the master prompt above and paste it to start autonomous QA execution.
+**说明**：平台实现差异（如 macOS / Windows 不内置网页工作区）见各平台 README 与 QA 报告。

@@ -58,7 +58,20 @@ namespace DarkMatter.Core
         /// <summary>Fetches the server host key via a real SSH handshake that is aborted at key verification.</summary>
         public HostKeyInfo FetchHostKey(string addr, int port)
         {
-            var chk = NetUtil.TcpCheck(addr, port, 10);
+            return FetchHostKey(addr, port, 8.0);
+        }
+
+        /// <summary>
+        /// Fetches the server host key with a bounded connect + handshake timeout (seconds).
+        /// Never authenticates and never touches trust state / known_hosts.
+        /// </summary>
+        public HostKeyInfo FetchHostKey(string addr, int port, double timeoutSeconds)
+        {
+            double timeout = timeoutSeconds;
+            if (timeout <= 0) timeout = 8.0;
+            if (timeout > 30) timeout = 30;
+            int timeoutMs = (int)Math.Max(100, timeout * 1000.0);
+            var chk = NetUtil.TcpCheck(addr, port, timeout);
             if (chk == TCPStatus.DnsFailure) throw SSHError.Dns();
             if (chk == TCPStatus.Refused) throw SSHError.ConnectFailed();
             if (chk == TCPStatus.Timeout) throw SSHError.Timeout();
@@ -70,7 +83,7 @@ namespace DarkMatter.Core
             {
                 var auth = new AuthenticationMethod[] { new NoneAuthenticationMethod("dm") };
                 ci = new ConnectionInfo(addr, port, "dm", auth);
-                ci.Timeout = TimeSpan.FromSeconds(8);
+                ci.Timeout = TimeSpan.FromMilliseconds(timeoutMs);
                 ci.RetryAttempts = 0;
             }
             catch (Exception)

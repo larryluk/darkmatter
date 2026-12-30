@@ -78,6 +78,16 @@ export interface IntranetService {
   port: number; // 1..65535
   scheme: string; // 'http' | 'https'
   title: string; // probed page title, may be ''
+  name?: string; // user-given service name, never the probed page title
+  sourceHostId?: string; // saved host id this service was synced from
+  sourceTunnelId?: string; // tunnel id this service was synced from
+}
+
+export interface IntranetSyncMatch {
+  hostId: string;
+  hostName: string;
+  ip: string;
+  services: string[]; // display names of ALL intranet services sourced from this host (filled after sync; macOS servicesByHost parity)
 }
 
 export interface IntranetAddResult {

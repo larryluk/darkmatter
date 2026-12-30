@@ -88,6 +88,27 @@ export class SshNative {
     }
   }
 
+  // Read-only host key probe (handshake only, no auth). Resolves the same
+  // Base64 SHA-256 fingerprint as hostKeyFingerprint(), or '' on failure.
+  static probeHostKey(host: string, port: number, timeoutMs: number = 1000): Promise<string> {
+    try {
+      return ssh.probeHostKey(host, port, timeoutMs) as Promise<string>;
+    } catch (e) {
+      return Promise.resolve('');
+    }
+  }
+
+  // Concurrent read-only host key batch probe (uses native worker threads).
+  // Resolves "ip\tfp\n" lines for hosts whose key could be read.
+  static probeHostKeyBatch(hosts: string[], port: number, timeoutMs: number = 1000,
+    concurrency: number = 48): Promise<string> {
+    try {
+      return ssh.probeHostKeyBatch(hosts, port, timeoutMs, concurrency) as Promise<string>;
+    } catch (e) {
+      return Promise.resolve('');
+    }
+  }
+
   static async connectHost(host: Host, keys: KeyInfo[]): Promise<SshHandle> {
     const handle: SshHandle = ssh.createContext() as SshHandle;
     try {

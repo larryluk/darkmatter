@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,7 +75,9 @@ import com.darkmatter.app.model.IntranetService
 import com.darkmatter.app.model.Tunnel
 import com.darkmatter.app.model.backoffFor
 import com.darkmatter.app.model.fmtDuration
+import com.darkmatter.app.store.AppStore
 import com.darkmatter.app.store.IntranetLogic
+import com.darkmatter.app.store.IntranetSyncLogic
 
 @Composable
 fun dmColors(): DmColors = LocalDmColors.current
@@ -128,7 +131,7 @@ fun DmText(
     weight: FontWeight = FontWeight.Normal, mono: Boolean = false,
     maxLines: Int = Int.MAX_VALUE, lineHeight: TextUnit = TextUnit.Unspecified,
     letterSpacing: TextUnit = TextUnit.Unspecified, align: TextAlign? = null,
-    overflow: TextOverflow = TextOverflow.Ellipsis
+    overflow: TextOverflow = TextOverflow.Ellipsis, lineBreak: LineBreak = LineBreak.Simple
 ) {
     BasicText(
         text = text,
@@ -140,7 +143,8 @@ fun DmText(
             fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
             lineHeight = lineHeight,
             letterSpacing = letterSpacing,
-            textAlign = align ?: TextAlign.Unspecified
+            textAlign = align ?: TextAlign.Unspecified,
+            lineBreak = lineBreak
         ),
         maxLines = maxLines,
         overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else overflow
@@ -574,6 +578,7 @@ fun TunnelCard(
 ) {
     val c = dmColors()
     val shape = RoundedCornerShape(16.dp)
+    val displayName = IntranetSyncLogic.tunnelDisplayName(t)
     Column(
         modifier.fillMaxWidth().clip(shape).background(c.surface)
             .border(1.dp, c.line, shape).noRippleClick(enabled = true, onClick = onTap)
@@ -595,9 +600,9 @@ fun TunnelCard(
             Spacer(Modifier.width(8.dp))
             QuickCircle(t, onQuick)
         }
-        if (t.name.isNotBlank()) {
+        if (displayName.isNotBlank()) {
             DmText(
-                t.name, c.text, 16.sp,
+                displayName, c.text, 16.sp,
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
                 weight = FontWeight.SemiBold, maxLines = 1
             )
@@ -648,6 +653,7 @@ fun TunnelGridCard(
     val shape = RoundedCornerShape(16.dp)
     val tight = cols >= 3
     val narrow = widthDp < 200
+    val displayName = IntranetSyncLogic.tunnelDisplayName(t)
     Column(
         modifier.clip(shape).background(c.surface)
             .border(1.dp, c.line, shape).noRippleClick(enabled = true, onClick = onTap)
@@ -709,9 +715,9 @@ fun TunnelGridCard(
             }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            if (t.name.isNotBlank()) {
+            if (displayName.isNotBlank()) {
                 DmText(
-                    t.name, c.text, if (tight) 12.5.sp else 14.sp,
+                    displayName, c.text, if (tight) 12.5.sp else 14.sp,
                     Modifier.fillMaxWidth(), weight = FontWeight.SemiBold, maxLines = 1
                 )
                 Spacer(Modifier.height(3.dp))
@@ -774,6 +780,7 @@ fun IntranetCard(
     val c = dmColors()
     val shape = RoundedCornerShape(16.dp)
     val url = IntranetLogic.urlOf(s)
+    val displayName = IntranetSyncLogic.intranetDisplayName(s, AppStore.tunnels)
     Column(
         modifier.fillMaxWidth().clip(shape).background(c.surface)
             .border(1.dp, c.line, shape).noRippleClick(enabled = true, onClick = onTap)
@@ -793,19 +800,15 @@ fun IntranetCard(
             ) { DmIcon("more", c.text2, size = 18.dp, contentDesc = "内网网页操作") }
         }
         DmText(
-            url, c.text, 17.sp,
+            displayName, c.text, 17.sp,
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            weight = FontWeight.SemiBold, mono = true, maxLines = 1
+            weight = FontWeight.SemiBold, maxLines = 1
         )
-        if (s.title.isNotBlank()) {
-            DmText(
-                s.title, c.text2, 13.sp,
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
-                maxLines = 1
-            )
-        } else {
-            Spacer(Modifier.height(14.dp))
-        }
+        DmText(
+            url, c.text2, 13.sp,
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+            mono = true, maxLines = 1
+        )
     }
 }
 
@@ -819,6 +822,7 @@ fun IntranetGridCard(
     val tight = cols >= 3
     val narrow = widthDp < 200
     val url = IntranetLogic.urlOf(s)
+    val displayName = IntranetSyncLogic.intranetDisplayName(s, AppStore.tunnels)
     Column(
         modifier.clip(shape).background(c.surface).border(1.dp, c.line, shape)
             .noRippleClick(enabled = true, onClick = onTap)
@@ -830,7 +834,7 @@ fun IntranetGridCard(
                     if (!narrow) {
                         Spacer(Modifier.height(4.dp))
                         DmText(
-                            if (s.title.isNotBlank()) s.title else url, c.text3, 11.sp,
+                            displayName, c.text3, 11.sp,
                             maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp)
                         )
                     }
@@ -853,13 +857,14 @@ fun IntranetGridCard(
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             DmText(
-                url, c.text, if (tight) 12.5.sp else 14.sp,
-                Modifier.fillMaxWidth(), weight = FontWeight.SemiBold, mono = true, maxLines = 1
+                displayName, c.text, if (tight) 12.5.sp else 14.sp,
+                Modifier.fillMaxWidth(), weight = FontWeight.SemiBold, maxLines = 1
             )
-            if (s.title.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                DmText(s.title, c.text2, if (tight) 11.sp else 11.5.sp, Modifier.fillMaxWidth(), maxLines = 1)
-            }
+            Spacer(Modifier.height(4.dp))
+            DmText(
+                url, c.text2, if (tight) 11.sp else 11.5.sp,
+                Modifier.fillMaxWidth(), mono = true, maxLines = 1
+            )
         }
     }
 }

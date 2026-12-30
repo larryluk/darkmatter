@@ -21,8 +21,8 @@ android {
         applicationId = "com.darkmatter.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.2.1"
+        versionCode = 9
+        versionName = "1.2.2"
     }
 
     signingConfigs {

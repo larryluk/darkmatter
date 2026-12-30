@@ -1,14 +1,14 @@
 # 暗物质 · Windows 版
 
-鸿蒙端「暗物质」的 Windows 原生迁移实现（v1.2.1），功能与交互对齐 `../darkmatter-macos`。
+鸿蒙端「暗物质」的 Windows 原生迁移实现（v1.2.2），功能与交互对齐 `../darkmatter-macos`。
 
 - 目标平台：**Windows 7 SP1 及以上**（x64 / x86，Windows 10/11 已实测）
 - 技术栈：.NET Framework 4.8 · C# 7.3 · WinForms · Microsoft Edge WebView2（SDK 1.0.1518.46）· SSH.NET 2026.0.1 · Windows DPAPI
-- 界面：直接复用 macOS 版 `index.html` / `app.css` / `app.js`（仅平台文案做最小适配），通过 WebView2 承载；JS 桥接协议与 macOS 版一致
+- 界面：与 macOS 版共用同一套 UI 源（`index.html` / `app.css` / `app.js`），按平台与功能差异维护（不再逐字节一致），通过 WebView2 承载；JS 桥接协议与 macOS 版一致
 - SSH：进程内 SSH.NET，不再依赖 `ssh.exe` / `ssh-agent` / `known_hosts` 临时文件；每主机一条连接，每条映射一个 `ForwardedPortLocal`
 - 凭据：密码与私钥用 Windows DPAPI（CurrentUser）加密保存在 `%LOCALAPPDATA%\DarkMatter\secrets`；`state.json` 不含任何密码或私钥
 
-## 功能清单（与 macOS v1.2.1 对齐）
+## 功能清单（与 macOS v1.2.2 对齐）
 
 - **主机管理**：添加 / 编辑 / 删除主机；密码或密钥认证；端口与必填校验；重复主机拒绝保存；保存后只保存主机、不自动连接（隧道启动时自动建立连接）；主机指纹首次确认、变更拦截与替换信任。首页 `+` 直接进入添加主机；「新建隧道」入口在侧边栏主机的「更多」菜单内。
 - **内网模式**：设置页「启用内网模式」开启后，侧边栏最前显示固定主机「内网」。可在「添加内网网页」页填写远程主机 IP 与端口（直接对该地址 HTTP/HTTPS 探测，不经 SSH、不保存凭据，只有网页服务才允许创建）；内网条目显示在隧道列表与「网页服务」面板中，点击用系统默认浏览器打开；关闭开关隐藏但保留数据。
@@ -55,13 +55,13 @@ bash scripts/build.sh
 pwsh scripts/build.ps1
 ```
 
-产物：`dist/DarkMatter/`（`DarkMatter.exe`、依赖 DLL、`ui/`、`runtimes/win-x64|x86|arm64/native/WebView2Loader.dll`）与 `dist/DarkMatter-win-1.2.1.zip`。
+产物：`dist/DarkMatter/`（`DarkMatter.exe`、依赖 DLL、`ui/`、`runtimes/win-x64|x86|arm64/native/WebView2Loader.dll`）与 `dist/DarkMatter-win-1.2.2.zip`。
 
 手动构建：`dotnet build src/DarkMatter.App/DarkMatter.App.csproj -c Release`。
 
 ## 验证结果（Windows 10 22H2 VM 实测）
 
-- 核心自动化测试（net48，Windows VM）：**560 / 560 通过**（392 单元/集成 + 168 live SSH/隧道/主机指纹/空闲释放/LAN 转发）。
+- 核心自动化测试（net48，Windows VM）：**560 / 560 通过**（392 单元/集成 + 168 live SSH/隧道/主机指纹/空闲释放/LAN 转发）——该基线来自 v1.1.5 时期日志（`docs/qa/windows-core-test-run.log`），未含 1.2.1 新增的 `appcore-intranet` 分组，需在 1.2.1 上重跑后更新。
 - 真实 App E2E（WebView2 注入，真实 UI + 原生核心）：**6 个场景 97 项断言全部通过**（首次连接/LAN/网页探测、主机指纹首次信任与变更替换、综合交互、重启恢复种子与恢复）。
 - 构建：Core / App / Tests 均 0 警告 0 错误。
 - 详细报告与截图：`docs/QA-EXECUTION-REPORT-Windows.md`、`docs/screenshots/`、`docs/qa/windows-e2e-results/`。
@@ -114,3 +114,4 @@ docs/                   产品/设计/QA 文档；Windows QA 报告见 docs/QA-E
 - 流量统计：Windows 版不采样字节数（`sent/read` 为空），其余会话/事件/空闲释放行为一致。
 - Windows 7 未在真实 Win7 机器上运行（本机测试环境为 Windows 10 22H2）；通过 net48 目标、Win7 支持的依赖版本、清单与 API 容错保证兼容性，WebView2 109 Runtime 为 Win7 上必需。
 - 托盘状态面板为原生 WinForms 实现，布局/文案/操作与 macOS `StatusPopoverViewController` 对齐；系统 chrome（窗口标题栏、菜单、托盘图标）按 Windows 规范呈现。
+- 文档现状：`docs/qa/` 为共享的 141 条旧版用例（未做 Windows 适配，含手机/平板/应用内网页工作区等不适用描述，也未覆盖 1.2.1 新增的内网模式/隧道名/主机多选筛选），且没有 Windows 版执行追踪表（目录内仅有 macOS 的 `TEST-EXECUTION-TRACKING-macOS.csv`）；详见 `docs/QA-EXECUTION-REPORT-Windows.md` §6。

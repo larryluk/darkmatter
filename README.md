@@ -2,7 +2,7 @@
 
 暗物质是一个 SSH 隧道管理工具：把远程主机上的服务端口通过 SSH 隧道映射到本机（或局域网）访问，内置主机管理、密钥管理、隧道启停 / 自动重连 / 心跳探测、网页服务快捷打开等能力。仓库包含 macOS、Windows、Android、HarmonyOS 四个平台的原生客户端源码。
 
-> 当前版本：**v1.2.1** · 最新安装包见 [GitHub Releases](https://github.com/larryluk/darkmatter/releases/latest)
+> 当前版本：**v1.2.2** · 最新安装包见 [GitHub Releases](https://github.com/larryluk/darkmatter/releases/latest)
 
 > **许可**：本项目采用 **[GNU AGPL-3.0](LICENSE)**（GNU Affero General Public License v3.0）。允许自由使用、修改、分发与商业使用，但衍生作品（含通过网络向用户提供的服务）必须以同一许可开源；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
@@ -35,35 +35,19 @@ macOS、Windows、Android 三端内置应用内更新，不需要自建文件服
 - **静默下载**：发现新版本后自动下载对应平台的安装包到应用数据目录并校验大小与 SHA-256。**下载校验完成之前不提示**；下载失败不打扰用户，下一个检查周期再试。
 - **不弹窗提示**：下载完成后，只在侧边栏「设置」入口显示一个小红点；点进 设置 → 更新 可以看到「发现新版本 vX.Y.Z」和「立即更新」按钮，点击后安装并重启（Android 走系统安装器确认）。
 - 当前版本已在设置页「更新」区块展示，并带「检查更新」按钮。
-- HarmonyOS 端走华为应用市场的更新能力（AppGallery Kit `updateManager` / 应用市场自动更新），不参与 GitHub 更新通道。
+- HarmonyOS 端通过华为应用市场（AppGallery）分发与更新，不参与 GitHub 更新通道（应用内无更新入口）。
 
 ### 更新清单 `update.json` 格式
 
 ```json
 {
-  "version": "1.1.6",
+  "version": "1.2.1",
   "notes": "更新说明",
   "releasedAt": "2026-12-26T22:00:00Z",
   "platforms": {
-    "macos": {
-      "version": "1.1.6",
-      "url": "https://github.com/larryluk/darkmatter/releases/download/v1.1.6/DarkMatter-1.1.6-macos.zip",
-      "size": 1234567,
-      "sha256": "<hex>"
-    },
-    "android": {
-      "version": "1.1.6",
-      "versionCode": 6,
-      "url": "https://github.com/larryluk/darkmatter/releases/download/v1.1.6/DarkMatter-1.1.6-android.apk",
-      "size": 3000000,
-      "sha256": "<hex>"
-    },
-    "windows": {
-      "version": "1.1.6",
-      "url": "https://github.com/larryluk/darkmatter/releases/download/v1.1.6/DarkMatter-win-1.1.6.zip",
-      "size": 1234567,
-      "sha256": "<hex>"
-    }
+    "macos":   { "version": "1.2.1", "url": "https://github.com/larryluk/darkmatter/releases/download/v1.2.1/DarkMatter-1.2.1-macos.zip",   "size": 1234567, "sha256": "<hex>" },
+    "android": { "version": "1.2.1", "versionCode": 8, "url": "https://github.com/larryluk/darkmatter/releases/download/v1.2.1/DarkMatter-1.2.1-android.apk", "size": 3000000, "sha256": "<hex>" },
+    "windows": { "version": "1.2.1", "url": "https://github.com/larryluk/darkmatter/releases/download/v1.2.1/DarkMatter-win-1.2.1.zip", "size": 1234567, "sha256": "<hex>" }
   }
 }
 ```
@@ -103,7 +87,7 @@ scripts/release/      发布辅助脚本（生成 update.json 清单）
 
 ## 发布一个版本
 
-1. 三端同步修改版本号（本文档示例以 1.1.6 为准），构建并打包：
+1. 三端同步修改版本号（示例以 1.2.1 为准），构建并打包：
    - `darkmatter-macos/build/DarkMatter-<版本>-macos.zip`（应用内更新用，zip 根含 `DarkMatter.app`）
    - `darkmatter-macos/build/DarkMatter-<版本>-universal.dmg`（手动安装）
    - `darkmatter-win/dist/DarkMatter-win-<版本>.zip`
@@ -111,19 +95,19 @@ scripts/release/      发布辅助脚本（生成 update.json 清单）
 2. 生成更新清单：
    ```bash
    python3 scripts/release/make_update_json.py \
-     --version 1.1.6 --tag v1.1.6 --notes-file NOTES.md \
-     --macos   darkmatter-macos/build/DarkMatter-1.1.6-macos.zip \
-     --android darkmatter-android/dist/DarkMatter-1.1.6-android.apk \
-     --windows darkmatter-win/dist/DarkMatter-win-1.1.6.zip \
+     --version 1.2.1 --tag v1.2.1 --notes-file NOTES.md \
+     --macos   darkmatter-macos/build/DarkMatter-1.2.1-macos.zip \
+     --android darkmatter-android/dist/DarkMatter-1.2.1-android.apk \
+     --windows darkmatter-win/dist/DarkMatter-win-1.2.1.zip \
      -o update.json
    ```
    生成时会自动填入 `size` 与 `sha256`，`url` 指向 `releases/download/<tag>/<文件名>`。
 3. 创建 GitHub Release 并上传附件（包含 `update.json`），标记为 latest：
    ```bash
-   gh release create v1.1.6 \
-     --title "v1.1.6" --notes-file NOTES.md \
-     update.json DarkMatter-1.1.6-macos.zip DarkMatter-1.1.6-universal.dmg \
-     DarkMatter-win-1.1.6.zip DarkMatter-1.1.6-android.apk
+   gh release create v1.2.1 \
+     --title "v1.2.1" --notes-file NOTES.md \
+     update.json DarkMatter-1.2.1-macos.zip DarkMatter-1.2.1-universal.dmg \
+     DarkMatter-win-1.2.1.zip DarkMatter-1.2.1-android.apk
    ```
    `releases/latest/download/update.json` 始终指向最近一次正式 Release 的清单，无需改动客户端。
 
@@ -138,11 +122,9 @@ scripts/release/      发布辅助脚本（生成 update.json 清单）
 
 本项目采用 **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**，Copyright (c) 2026 DarkMatter authors。
 
-- ✅ 允许自由使用、学习、修改、分发，也允许**商业使用**（OSI 认证的开源许可）。
-- ⚠️ 强 copyleft：分发衍生作品，或通过网络向用户提供衍生作品的服务时，必须以 AGPL-3.0 公开对应源码（见许可证第 13 条）；分发时须保留许可与版权声明。
-- ✅ 含专利授权条款（第 11 条）。
-- 若要在不接受 AGPL 开源义务的场景下使用（如闭源商业产品 / 闭源 SaaS），需另行联系版权人取得商业授权（双许可）。
-- 第三方组件（如 libssh2、OpenSSL、SSH.NET、JSch、Compose 等）仍适用各自许可，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 允许自由使用、修改、分发与**商业使用**；强 copyleft：分发衍生作品或通过网络提供服务时，须以 AGPL-3.0 公开对应源码（第 13 条），并保留许可与版权声明。
+- 不接受 AGPL 义务的场景（闭源商业产品 / SaaS）需另行取得商业授权（双许可）。
+- 第三方组件（libssh2、OpenSSL、SSH.NET、JSch、Compose 等）适用各自许可，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 贡献与文档
 

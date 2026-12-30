@@ -2,9 +2,9 @@
 
 暗物质 SSH 隧道管理工具的 Android 原生客户端（Kotlin + Jetpack Compose + JSch），与 macOS / Windows / HarmonyOS 版功能对齐。
 
-- 目标平台：Android 10+（minSdk 28，targetSdk / compileSdk 37）
+- 目标平台：Android 9+（minSdk 28，targetSdk / compileSdk 37）
 - 技术栈：Kotlin · Jetpack Compose · AndroidX WebKit（内置 WebView 网页工作区）· JSch（`com.github.mwiede:jsch`）
-- 版本：1.2.1（versionCode 8）
+- 版本：1.2.2（versionCode 9）
 
 ## 构建
 

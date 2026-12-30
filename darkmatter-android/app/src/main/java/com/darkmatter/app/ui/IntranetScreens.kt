@@ -26,7 +26,7 @@ import com.darkmatter.app.store.AppStore
 import com.darkmatter.app.store.IntranetLogic
 
 /**
- * 添加内网网页（契约 §3.4）：只保留「远程主机 IP」「端口」两个输入，
+ * 添加内网网页：输入「远程主机 IP」「端口」与选填的「服务名」，
  * 直接 HTTP(S) 探测，只有探测到网页服务才允许创建。
  */
 @Composable
@@ -34,6 +34,7 @@ fun AddIntranetScreen() {
     val c = dmColors()
     var host by remember { mutableStateOf("") }
     var port by remember { mutableStateOf("") }
+    var serviceName by remember { mutableStateOf("") }
     var hostErr by remember { mutableStateOf("") }
     var portErr by remember { mutableStateOf("") }
     var probeErr by remember { mutableStateOf("") }
@@ -63,7 +64,7 @@ fun AddIntranetScreen() {
             return
         }
         probing = true
-        AppStore.addIntranet(h, port) { ok, id, error ->
+        AppStore.addIntranet(h, port, serviceName) { ok, id, error ->
             probing = false
             if (ok) {
                 AppStore.toast("已添加内网网页")
@@ -90,6 +91,11 @@ fun AddIntranetScreen() {
                         { v -> port = v.filter { it.isDigit() }.take(5); if (portErr.isNotEmpty()) portErr = ""; if (probeErr.isNotEmpty()) probeErr = "" },
                         placeholder = "服务端口，例如 8080", labelWidth = 104.dp, error = portErr,
                         keyboardType = KeyboardType.Number, topBorder = true, focusRequester = portFocus
+                    )
+                    InputRow(
+                        "服务名", serviceName,
+                        { v -> serviceName = v; if (probeErr.isNotEmpty()) probeErr = "" },
+                        placeholder = "选填，留空时显示网页标题", labelWidth = 104.dp, topBorder = true
                     )
                 }
             }

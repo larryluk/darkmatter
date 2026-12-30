@@ -22,15 +22,14 @@
 
 ## 2. 在 Windows 虚拟机运行单元测试
 
-VMware Fusion 虚拟机：`~/Virtual Machines.localized/Windows 10 x64.vmwarevm/Windows 10 x64.vmx`，用户 `dmuser`，SSH 密钥 `~/.ssh/vm_guest`：
+VMware Fusion 虚拟机（自备）：路径/用户/SSH 密钥由环境变量 `DM_VMX` / `DM_VM_USER` / `DM_VM_KEY` 指定（见 `scripts/vm-lib.sh`）：
 
 ```bash
-VMX="$HOME/Virtual Machines.localized/Windows 10 x64.vmwarevm/Windows 10 x64.vmx"
-VMIP=$(/Applications/VMware\ Fusion.app/Contents/Library/vmrun -T fusion getGuestIPAddress "$VMX" -wait)
-ssh -i ~/.ssh/vm_guest dmuser@$VMIP 'cmd /c "if not exist C:\\Users\\dmuser\\dmtest mkdir C:\\Users\\dmuser\\dmtest"'
-scp -i ~/.ssh/vm_guest -r tests/DarkMatter.Tests/bin/Release/net48/* dmuser@$VMIP:C:/Users/dmuser/dmtest/
+VMIP=$(/Applications/VMware\ Fusion.app/Contents/Library/vmrun -T fusion getGuestIPAddress "$DM_VMX" -wait)
+ssh -i "$DM_VM_KEY" "$DM_VM_USER"@$VMIP 'cmd /c "if not exist C:\\Users\\%USERNAME%\\dmtest mkdir C:\\Users\\%USERNAME%\\dmtest"'
+scp -i "$DM_VM_KEY" -r tests/DarkMatter.Tests/bin/Release/net48/* "$DM_VM_USER"@$VMIP:C:/Users/$DM_VM_USER/dmtest/
 # 仅单元测试（跳过 live SSH）
-ssh -i ~/.ssh/vm_guest dmuser@$VMIP 'cmd /c "cd /d C:\\Users\\dmuser\\dmtest && set DM_SKIP_LIVE=1&& DarkMatter.Tests.exe"'
+ssh -i "$DM_VM_KEY" "$DM_VM_USER"@$VMIP 'cmd /c "cd /d C:\\Users\\%USERNAME%\\dmtest && set DM_SKIP_LIVE=1&& DarkMatter.Tests.exe"'
 ```
 
 - 输出格式：每项 `PASS ...` / `FAIL ...`，结尾 `RESULT passes=<N> failures=<M>`；`failures>0` 时退出码为 1，并列出 `FAILED CHECKS:`。
@@ -40,7 +39,7 @@ ssh -i ~/.ssh/vm_guest dmuser@$VMIP 'cmd /c "cd /d C:\\Users\\dmuser\\dmtest && 
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DM_SKIP_LIVE` | 未设置（运行 live） | `1` = 跳过所有需要 mock SSH 服务的 live 分组（此时 392 项单元检查全部通过，无需启动 fixture；全量含 live 共 560 项） |
+| `DM_SKIP_LIVE` | 未设置（运行 live） | `1` = 跳过所有需要 mock SSH 服务的 live 分组（此时 392 项单元检查全部通过，无需启动 fixture；全量含 live 共 560 项）。注：392/560 取自 v1.1.5 时期日志，当前 1.2.1 测试集新增 `appcore-intranet` 分组，需重跑后更新 |
 | `DM_TEST_HOST` | `127.0.0.1` | live 测试连接的 SSH/网页/原始服务主机；VM 上指向 macOS 宿主请用 `172.16.123.1` |
 | `DM_TEST_SSH_PORT` | `2222` | mock SSH 端口 |
 | `DM_TEST_WEB_PORT` | `18080` | mock 网页服务端口（隧道远程端口 + 探测标题 `FileBrowser`） |
@@ -80,7 +79,7 @@ BIND_HOST=0.0.0.0 WEB_PORT=18080 RAW_PORTS=13300,13302,13305 node tests/fixtures
 在 VM 上运行完整测试（单元 + live）：
 
 ```bash
-ssh -i ~/.ssh/vm_guest dmuser@$VMIP 'cmd /c "cd /d C:\\Users\\dmuser\\dmtest && set DM_TEST_HOST=172.16.123.1&& set DM_TEST_SSH_PORT=2222&& set DM_TEST_WEB_PORT=18080&& set DM_TEST_RAW_PORT=13300&& DarkMatter.Tests.exe"'
+ssh -i "$DM_VM_KEY" "$DM_VM_USER"@$VMIP 'cmd /c "cd /d C:\\Users\\%USERNAME%\\dmtest && set DM_TEST_HOST=172.16.123.1&& set DM_TEST_SSH_PORT=2222&& set DM_TEST_WEB_PORT=18080&& set DM_TEST_RAW_PORT=13300&& DarkMatter.Tests.exe"'
 ```
 
 如果宿主 2222/18080/13300 已被占用，可换端口（例如 2322/18082/13310）并在测试和 E2E 配置中同步。
@@ -101,14 +100,14 @@ App 侧环境变量（与 macOS 一致）：`DM_E2E_SCRIPT`（注入脚本路径
 
 ### 场景与启动方式
 
-在 VM 上把 `tests/e2e/*.js` 复制到 `C:\Users\dmuser\dmtest\e2e\`；App 必须在已登录的交互式桌面会话中运行（例如 `schtasks /run` 或在该桌面直接启动）。每个场景用独立的 `DM_STATE_DIR` 保证初始为空白状态（不会触碰真实 `%APPDATA%\DarkMatter`）。
+在 VM 上把 `tests/e2e/*.js` 复制到 `C:\Users\%USERNAME%\dmtest\e2e\`；App 必须在已登录的交互式桌面会话中运行（例如 `schtasks /run` 或在该桌面直接启动）。每个场景用独立的 `DM_STATE_DIR` 保证初始为空白状态（不会触碰真实 `%APPDATA%\DarkMatter`）。
 
 ```bat
 REM 示例：e2e_main（首次连接 + 指纹信任 + 网页映射探测）
-set DM_STATE_DIR=C:\Users\dmuser\dmtest\state-main
-set DM_SSH_DIR=C:\Users\dmuser\dmtest\ssh-main
-set DM_E2E_SCRIPT=C:\Users\dmuser\dmtest\e2e\e2e_main.js
-set DM_E2E_OUT=C:\Users\dmuser\dmtest\e2e_main_result.json
+set DM_STATE_DIR=C:\Users\%USERNAME%\dmtest\state-main
+set DM_SSH_DIR=C:\Users\%USERNAME%\dmtest\ssh-main
+set DM_E2E_SCRIPT=C:\Users\%USERNAME%\dmtest\e2e\e2e_main.js
+set DM_E2E_OUT=C:\Users\%USERNAME%\dmtest\e2e_main_result.json
 set DM_E2E_QUIT=1
 "C:\path\to\DarkMatter.App.exe"
 REM 等待 e2e_main_result.json 出现，内容 {"ok":true,"summary":"[...]"}

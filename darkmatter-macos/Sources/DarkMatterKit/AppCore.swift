@@ -11,6 +11,7 @@ public enum CoreEvent {
     case systemTheme(Bool)
     case tunnelAdded(ok: Bool, error: String?)
     case intranetAdded(ok: Bool, id: String?, error: String?)
+    case intranetSync(IntranetSyncResult)
     case hostSaved(ok: Bool, error: String?, editing: Bool)
 }
 
@@ -42,12 +43,14 @@ public final class AppCore {
     public let secrets: SecretStore
     public let agent: SSHAgent
     public let ssh: SSHService
-    public let version: String = "1.2.1"
+    public let version: String = "1.2.2"
 
     public var hosts: [Host] = []
     public var tunnels: [Tunnel] = []
     public var keys: [KeyInfo] = []
     public var intranet: [IntranetService] = []
+    /// 内网网页服务同步进行中（防重入）
+    public var intranetSyncing = false
     public var defaultKeys: [KeyInfo] = []
     public var settings = Settings()
     public let sshDirectory: URL

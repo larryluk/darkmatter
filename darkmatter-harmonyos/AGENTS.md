@@ -37,5 +37,5 @@
 ## 测试与 QA 文档
 
 - `entry/src/test/` 与 `entry/src/ohosTest/` 只有 Hypium 示例脚手架（默认 `assertContain`），不是真实测试套件。
-- 真实验收依据是 `tests/docs/01-*` 到 `07-*` 的 128 条人工用例；先读 `tests/docs/00-TEST-OVERVIEW.md`（含前置状态 S0–S6 与执行约定）。用例文档是唯一依据，只描述用户可见行为，不写平台名和实现细节。
-- `tests/docs/templates/TEST-EXECUTION-TRACKING.csv` 由脚本生成，不要手改用例内容；增删用例后运行 `python3 tests/tools/sync_tracking.py`（会保留已登记的执行结果）。
+- 真实验收依据是 `tests/docs/01-*` 到 `07-*` 的 142 条人工用例；先读 `tests/docs/00-TEST-OVERVIEW.md`（含前置状态 S0–S6 与执行约定）。用例文档是唯一依据，只描述用户可见行为，不写平台名和实现细节；部分用例正文仍沿用 v1.2.1 之前的旧流程（见各用例文件顶部过时提示），执行前按当前实现核对。
+- `tests/docs/templates/TEST-EXECUTION-TRACKING.csv` 由脚本生成，不要手改用例内容；增删用例后在 `darkmatter-harmonyos/` 下运行 `python3 tests/tools/sync_tracking.py`（只重写该 CSV，保留 `Status` 非 `Not Started` 的旧行）。

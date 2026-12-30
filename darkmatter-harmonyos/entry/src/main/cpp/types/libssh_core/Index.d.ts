@@ -41,6 +41,10 @@ export function isAlive(handle: SshHandle): boolean;
 
 /** Get SHA-256 fingerprint of the server's host key (hex string, 64 chars). Must be called after connect. */
 export function getHostKeyFingerprint(handle: SshHandle): string;
+/** Read-only host key probe: handshake only, no auth. Resolves Base64 SHA-256 fingerprint (same format as getHostKeyFingerprint) or "" on failure. */
+export function probeHostKey(host: string, port: number, timeoutMs?: number): Promise<string>;
+/** Concurrent batch read-only host key probe: resolves "ip\tfp\n" lines for successful hosts. */
+export function probeHostKeyBatch(hosts: string[], port: number, timeoutMs?: number, concurrency?: number): Promise<string>;
 
 // ======= SFTP =======
 

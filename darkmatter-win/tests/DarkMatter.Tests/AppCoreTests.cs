@@ -64,14 +64,14 @@ namespace DarkMatter.Tests
             core.OnEvent += ev.Add;
             try
             {
-                Program.Check(core.Version == "1.2.1", "AppCore.Version 1.2.1");
+                Program.Check(core.Version == "1.2.2", "AppCore.Version 1.2.2");
                 Program.Check(core.SystemDark == false, "SystemDark 初始 false");
                 Program.Check(core.Hosts.Count == 0 && core.Tunnels.Count == 0 && core.Keys.Count == 0 && core.DefaultKeys.Count == 0, "空目录初始状态为空");
                 Program.Check(core.Settings.ThemeMode == "system" && core.Settings.HbSeconds == 10 && core.Settings.DefaultLan == false && core.Settings.AutoReconnect == true && core.Settings.IdleMinutes == 0 && core.Settings.IntranetEnabled == false, "Settings 默认值");
                 Program.Check(core.Intranet != null && core.Intranet.Count == 0 && core.GetSnapshot().Intranet.Count == 0, "Intranet 初始为空集合");
                 Program.Check(!string.IsNullOrEmpty(core.LanIp), "LanIp 已初始化: " + core.LanIp);
                 var snap0 = core.GetSnapshot();
-                Program.Check(snap0.Meta.Version == "1.2.1" && snap0.Meta.Platform == "Windows" && snap0.Meta.LanIp == core.LanIp, "Snapshot Meta 基础字段");
+                Program.Check(snap0.Meta.Version == "1.2.2" && snap0.Meta.Platform == "Windows" && snap0.Meta.LanIp == core.LanIp, "Snapshot Meta 基础字段");
                 Program.Check(snap0.Sessions.Count == 0 && snap0.Events.Count == 0, "无会话无事件");
 
                 var mark = ev.Mark();

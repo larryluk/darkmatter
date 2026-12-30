@@ -212,7 +212,7 @@ public enum ProbeService {
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
         req.timeoutInterval = requestTimeout
-        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X) DarkMatter/1.2.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X) DarkMatter/1.2.2", forHTTPHeaderField: "User-Agent")
         do {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse else { return .notWeb }
@@ -335,7 +335,7 @@ public enum ProbeService {
 
     private static func exchangeHTTP(fd: Int32, host: String, timeout: TimeInterval) -> RawHTTPOutcome {
         let crlf = String(UnicodeScalar(13)!) + String(UnicodeScalar(10)!)
-        let req = "GET / HTTP/1.1" + crlf + "Host: " + host + crlf + "User-Agent: DarkMatter/1.2.1" + crlf + "Accept: */*" + crlf + "Connection: close" + crlf + crlf
+        let req = "GET / HTTP/1.1" + crlf + "Host: " + host + crlf + "User-Agent: DarkMatter/1.2.2" + crlf + "Accept: */*" + crlf + "Connection: close" + crlf + crlf
         let bytes = Array(req.utf8)
         _ = bytes.withUnsafeBytes { write(fd, $0.baseAddress, bytes.count) }
         var data = Data()

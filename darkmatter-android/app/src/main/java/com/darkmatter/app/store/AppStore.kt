@@ -50,7 +50,7 @@ data class ActiveSession(
 )
 
 object AppStore {
-    const val APP_VERSION = "1.2.1"
+    const val APP_VERSION = "1.2.2"
     const val SCREEN_MAIN = "main"
     const val SCREEN_ADD_HOST = "addHost"
     const val SCREEN_ADD_INTRANET = "addIntranet"
@@ -112,6 +112,13 @@ object AppStore {
     var toastMsg by mutableStateOf("")
     var toastSeq by mutableStateOf(0)
     var online by mutableStateOf(true)
+
+    /** 内网「同步网页服务」的运行状态（running / result / error），供 Compose 观察。 */
+    var intranetSync by mutableStateOf(IntranetSyncState())
+        private set
+    /** 同步完成后的首页横幅文本（发现了N个内网服务 / 错误提示）；点击“好的”清除。 */
+    var intranetSyncBanner by mutableStateOf("")
+        private set
 
     // ------------------------------------------- 筛选（侧边栏主机点击 / 搜索区 chips 同一状态）
     /** 已选主机 id 集合（多选），可包含伪主机 id __intranet__（内网模式开启时有效）。 */
@@ -418,7 +425,7 @@ object AppStore {
      * 校验 + 直接 HTTP(S) 探测（IO 线程，不阻塞 UI）；成功才保存并回调 id。
      * 回调在主线程执行：onDone(ok, id, error)。
      */
-    fun addIntranet(rawHost: String, rawPort: String, onDone: (Boolean, String, String) -> Unit) {
+    fun addIntranet(rawHost: String, rawPort: String, name: String = "", onDone: (Boolean, String, String) -> Unit) {
         val h = rawHost.trim()
         val hostErr = IntranetLogic.validateHost(h)
         if (hostErr.isNotEmpty()) { onDone(false, "", hostErr); return }
@@ -426,6 +433,7 @@ object AppStore {
         val portErr = IntranetLogic.validatePort(p)
         if (portErr.isNotEmpty() || p == null) { onDone(false, "", portErr); return }
         if (IntranetLogic.isDuplicate(intranet, h, p)) { onDone(false, "", IntranetLogic.MSG_DUPLICATE); return }
+        val serviceName = name.trim()
         Thread({
             val res = try { IntranetProbe.probe(h, p) } catch (_: Throwable) { IntranetProbe.Result.Fail(IntranetProbe.MSG_UNREACHABLE) }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -435,7 +443,12 @@ object AppStore {
                             onDone(false, "", IntranetLogic.MSG_DUPLICATE)
                         } else {
                             val id = nextId("i")
-                            intranet.add(IntranetService(id = id, host = h, port = p, scheme = res.scheme, title = res.title))
+                            intranet.add(
+                                IntranetService(
+                                    id = id, host = h, port = p, scheme = res.scheme, title = res.title,
+                                    name = serviceName
+                                )
+                            )
                             save()
                             onDone(true, id, "")
                         }
@@ -444,6 +457,63 @@ object AppStore {
                 }
             }
         }, "dm-intranet-probe").start()
+    }
+
+    /** 开始后台「同步网页服务」；不打开模态面板，不阻塞其他操作，进行中不重复触发。 */
+    fun openIntranetSync() {
+        sheet = ""
+        // 内网操作面板从侧边抽屉打开：一并收起抽屉，否则首页横幅（扫描中/结果/错误）被抽屉遮住，点击后像没反应
+        closeDrawer()
+        if (intranetSync.running) return
+        intranetSyncBanner = ""
+        syncIntranetWebServices()
+    }
+
+    fun dismissIntranetSyncBanner() {
+        intranetSyncBanner = ""
+    }
+
+    /**
+     * 内网「同步网页服务」：扫描本机 /24 网段 × 已信任主机的 SSH 端口，按主机密钥指纹匹配，
+     * 对匹配主机的隧道做直连探测并创建/更新内网网页服务。后台线程执行，不阻塞 UI。
+     */
+    fun syncIntranetWebServices() {
+        if (intranetSync.running) return
+        intranetSyncBanner = ""
+        val hostsSnap = hosts.toList()
+        val tunnelsSnap = tunnels.toList()
+        if (IntranetSyncLogic.trustedHosts(hostsSnap).isEmpty()) {
+            intranetSync = IntranetSyncState(
+                running = false, finished = true, error = IntranetSyncLogic.MSG_NO_TRUSTED_HOSTS
+            )
+            intranetSyncBanner = IntranetSyncLogic.MSG_NO_TRUSTED_HOSTS
+            return
+        }
+        intranetSync = IntranetSyncState(running = true)
+        toast("正在扫描内网网段…")
+        Thread({
+            val res = try {
+                IntranetSync.run(hostsSnap, tunnelsSnap)
+            } catch (_: Throwable) {
+                IntranetSync.Result(error = IntranetSyncLogic.MSG_SYNC_FAILED)
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (res.error.isNotEmpty()) {
+                    intranetSync = IntranetSyncState(
+                        running = false, finished = true, error = res.error
+                    )
+                    intranetSyncBanner = IntranetSyncLogic.syncBannerFor(intranetSync)
+                    return@post
+                }
+                val (added, updated) = IntranetSync.applyTo(res.ops, intranet) { nextId("i") }
+                if (added + updated > 0) save()
+                intranetSync = IntranetSyncState(
+                    running = false, finished = true, matched = res.matched,
+                    added = added, updated = updated, discovered = res.ops.size
+                )
+                intranetSyncBanner = IntranetSyncLogic.syncBannerFor(intranetSync)
+            }
+        }, "dm-intranet-sync").start()
     }
 
     /** 删除内网条目并持久化；对应网页工作区标签一并关闭。 */
@@ -523,19 +593,16 @@ object AppStore {
     // ------------------------------------------------------------ web tabs
 
     fun webTabTitle(id: String): String {
-        val meta = webMeta[id]
-        val live = meta?.title?.trim().orEmpty()
-        if (live.isNotEmpty()) return live
         if (isIntranetTabId(id)) {
-            val s = intranet(intranetIdOfTab(id))
-            val t = s?.title?.trim().orEmpty()
-            return if (t.isNotEmpty()) t else (s?.let { it.host + ":" + it.port } ?: "内网网页")
+            val s = intranet(intranetIdOfTab(id)) ?: return "内网网页"
+            return IntranetSyncLogic.intranetDisplayName(s, tunnel(s.sourceTunnelId))
         }
-        val t = tunnel(id)
-        val webTitle = t?.web?.title?.trim().orEmpty()
-        if (webTitle.isNotEmpty()) return webTitle
-        val lp = t?.lp ?: 0
-        return "127.0.0.1:" + lp
+        val t = tunnel(id) ?: return "127.0.0.1:0"
+        val display = IntranetSyncLogic.tunnelDisplayName(t)
+        if (display.isNotEmpty()) return display
+        val live = webMeta[id]?.title?.trim().orEmpty()
+        if (live.isNotEmpty()) return live
+        return "127.0.0.1:" + t.lp
     }
 
     fun webTabScheme(id: String): String {
@@ -773,7 +840,10 @@ object AppStore {
                         host = host,
                         port = port,
                         scheme = scheme,
-                        title = o.optString("title").trim()
+                        title = o.optString("title").trim(),
+                        name = o.optString("name").trim(),
+                        sourceHostId = o.optString("sourceHostId").trim(),
+                        sourceTunnelId = o.optString("sourceTunnelId").trim()
                     )
                 )
             }
@@ -824,6 +894,8 @@ object AppStore {
                 iArr.put(JSONObject().apply {
                     put("id", s.id); put("host", s.host); put("port", s.port)
                     put("scheme", s.scheme); put("title", s.title)
+                    put("name", s.name); put("sourceHostId", s.sourceHostId)
+                    put("sourceTunnelId", s.sourceTunnelId)
                 })
             }
             root.put("intranet", iArr)

@@ -1,5 +1,6 @@
-import { KeyInfo, Tunnel, Host, IntranetService, PickedPem, effectiveRemoteHost } from '../model/Types';
+import { KeyInfo, Tunnel, Host, IntranetService, IntranetSyncMatch, PickedPem, effectiveRemoteHost } from '../model/Types';
 import { AppStore } from '../store/AppStore';
+import { intranetSyncSummary, intranetSyncResultEmptyText, intranetSyncMatchSubtitle } from '../store/IntranetSyncLogic';
 import { KeyService } from '../services/KeyService';
 import { TunnelEngine } from '../services/TunnelEngine';
 import { Net } from '../services/Net';
@@ -257,6 +258,19 @@ export struct SheetLayer {
       return '';
     }
     return '远程 ' + effectiveRemoteHost(t.rhost) + ':' + t.rp + ' → 本地 :' + t.lp + ' 的映射将被删除，且无法恢复';
+  }
+
+  // 同步结果面板副标题：仅在同步完成且有匹配主机时显示摘要（与 macOS / Windows 一致）
+  private syncResultSub(): string {
+    if (AppStore.intranetSyncState !== 'done' || AppStore.intranetSyncMatches.length === 0) {
+      return '';
+    }
+    return intranetSyncSummary(AppStore.intranetSyncMatches.length, AppStore.intranetSyncAdded, AppStore.intranetSyncUpdated);
+  }
+
+  // 匹配主机行副标题：「ip · 服务名1、服务名2」；回退展示名 ip:port 改写成「port 端口」（与 macOS / Windows / Android 同规则）
+  private syncMatchSub(m: IntranetSyncMatch): string {
+    return intranetSyncMatchSubtitle(m.ip, m.services);
   }
 
   @Builder
@@ -547,7 +561,25 @@ export struct SheetLayer {
           Text('内网').width('100%').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text')).padding({ left: 4, right: 4 })
           Text('不经过 SSH，直接访问内网网页服务').width('100%').fontSize(12.5).fontColor($r('app.color.text_3')).padding({ left: 4, right: 4 }).margin({ top: 4, bottom: 12 }).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
           Column() {
-            this.LinkRow('globe', '添加网页服务', false, false, () => {
+            if (AppStore.intranetSyncRunning) {
+              Row({ space: 10 }) {
+                Icon({ name: 'refresh', px: 20, color: 'text_3' })
+                  .accessibilityLevel('no')
+                Text('同步网页服务')
+                  .fontSize(15)
+                  .fontColor($r('app.color.text_3'))
+              }
+              .width('100%')
+              .constraintSize({ minHeight: 52 })
+              .padding({ left: 16, right: 16, top: 0, bottom: 0 })
+              .alignItems(VerticalAlign.Center)
+              .opacity(0.55)
+            } else {
+              this.LinkRow('refresh', '同步网页服务', false, false, () => {
+                AppStore.openIntranetSync();
+              })
+            }
+            this.LinkRow('globe', '添加网页服务', false, true, () => {
               AppStore.closeSheet();
               AppStore.resetHome();
               AppStore.go('addIntranet');
@@ -560,19 +592,19 @@ export struct SheetLayer {
           .clip(true)
         } else if (this.version >= 0 && AppStore.sheet === 'intranetcard') {
           if (this.currentIntranet() !== null) {
-            Text(this.currentIntranet()!.scheme + '://' + this.currentIntranet()!.host + ':' + this.currentIntranet()!.port)
+            Text(AppStore.intranetDisplayName(this.currentIntranet()!))
               .width('100%')
               .fontSize(16)
               .fontWeight(FontWeight.Medium)
-              .fontFamily('monospace')
               .fontColor($r('app.color.text'))
               .padding({ left: 4, right: 4 })
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-            Text(this.currentIntranet()!.title.length > 0 ? this.currentIntranet()!.title : '网页服务')
+            Text(this.currentIntranet()!.scheme + '://' + this.currentIntranet()!.host + ':' + this.currentIntranet()!.port)
               .width('100%')
               .fontSize(12.5)
               .fontColor($r('app.color.text_3'))
+              .fontFamily('monospace')
               .padding({ left: 4, right: 4 })
               .margin({ top: 4, bottom: 12 })
               .maxLines(1)
@@ -757,7 +789,7 @@ export struct SheetLayer {
                 .border({ width: 1, color: $r('app.color.line') })
                 Column({ space: 4 }) {
                   Row({ space: 6 }) {
-                    Text(s.title.length > 0 ? s.title : '网页服务')
+                    Text(AppStore.intranetDisplayName(s))
                       .fontSize(15)
                       .fontWeight(FontWeight.Medium)
                       .fontColor($r('app.color.text'))
@@ -797,6 +829,59 @@ export struct SheetLayer {
           .borderRadius(16)
           .border({ width: 1, color: $r('app.color.line') })
           .clip(true)
+        } else if (this.version >= 0 && AppStore.sheet === 'syncresult') {
+          Text('同步结果').width('100%').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text')).padding({ left: 4, right: 4 })
+          Text(this.syncResultSub()).width('100%').fontSize(12.5).fontColor($r('app.color.text_3')).padding({ left: 4, right: 4 }).margin({ top: 4, bottom: 12 })
+          Column() {
+            if (AppStore.intranetSyncMatches.length === 0) {
+              Row() {
+                Text(intranetSyncResultEmptyText(AppStore.intranetSyncState, AppStore.intranetSyncError, AppStore.intranetSyncRunning))
+                  .fontSize(14)
+                  .fontColor($r('app.color.text_3'))
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 16, bottom: 16 })
+            }
+            ForEach(AppStore.intranetSyncMatches, (m: IntranetSyncMatch, i: number) => {
+              Row({ space: 12 }) {
+                Icon({ name: 'server', px: 20, color: 'text_2' })
+                  .accessibilityLevel('no')
+                Column() {
+                  Text(m.hostName.length > 0 ? m.hostName : '未知主机')
+                    .fontSize(15)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.text'))
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                  Text(this.syncMatchSub(m))
+                    .fontSize(12.5)
+                    .fontColor($r('app.color.text_3'))
+                    .maxLines(2)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                    .margin({ top: 1 })
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start)
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+              .alignItems(VerticalAlign.Center)
+              .border({ width: { top: i > 0 ? 1 : 0 }, color: $r('app.color.line') })
+            }, (m: IntranetSyncMatch) => m.hostId + '_' + this.version)
+          }
+          .width('100%')
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(16)
+          .border({ width: 1, color: $r('app.color.line') })
+          .clip(true)
+          Row({ space: 10 }) {
+            this.SheetButton(() => '完成', false, () => { AppStore.closeSheet(); })
+            this.SheetButton(() => '重新同步', true, () => { AppStore.openIntranetSync(); })
+          }
+          .width('100%')
+          .margin({ top: 16 })
         } else if (this.version >= 0 && AppStore.sheet === 'exportkey') {
           Text('导出私钥？').width('100%').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text')).padding({ left: 4, right: 4 })
           Text('私钥将以明文 PEM 文件保存到你选择的位置，请妥善保管，不要分享给他人。').width('100%').fontSize(12.5).fontColor($r('app.color.text_3')).padding({ left: 4, right: 4 }).margin({ top: 4 })

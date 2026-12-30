@@ -38,7 +38,7 @@ export class IntranetProbe {
     const url = scheme + '://' + host + ':' + port + '/';
     const headers: Record<string, string> = {
       'Host': host,
-      'User-Agent': 'DarkMatter/1.2.1',
+      'User-Agent': 'DarkMatter/1.2.2',
       'Connection': 'close'
     };
     const options: http.HttpRequestOptions = {

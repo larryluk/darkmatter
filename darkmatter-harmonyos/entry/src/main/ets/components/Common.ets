@@ -261,10 +261,14 @@ export struct TunnelCard {
     return s;
   }
 
+  private displayName(): string {
+    return AppStore.tunnelDisplayName(this.live());
+  }
+
   build() {
     Column() {
-      if (this.live().name.length > 0) {
-        Text(this.live().name)
+      if (this.displayName().length > 0) {
+        Text(this.displayName())
           .fontSize(14.5)
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.color('text'))
@@ -313,7 +317,7 @@ export struct TunnelCard {
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
-      .padding({ left: 16, right: 16, top: this.live().name.length > 0 ? 6 : 14, bottom: 0 })
+      .padding({ left: 16, right: 16, top: this.displayName().length > 0 ? 6 : 14, bottom: 0 })
 
       Row({ space: 8 }) {
         Text('远程').fontSize(12).fontColor(Theme.color('text_3')).margin({ bottom: 2 })
@@ -811,11 +815,15 @@ export struct TunnelGridCard {
 
   private thumbTitle(): string {
     const t = this.live();
-    const w = t.web;
-    if (w !== null && w.title.length > 0) {
-      return w.title;
+    const display = AppStore.tunnelDisplayName(t);
+    if (display.length > 0) {
+      return display;
     }
     return '127.0.0.1:' + t.lp;
+  }
+
+  private displayName(): string {
+    return AppStore.tunnelDisplayName(this.live());
   }
 
   build() {
@@ -869,8 +877,8 @@ export struct TunnelGridCard {
       .aspectRatio(16 / 9)
       .backgroundColor($r('app.color.surface_2'))
 
-      if (this.live().name.length > 0) {
-        Text(this.live().name)
+      if (this.displayName().length > 0) {
+        Text(this.displayName())
           .fontSize(this.tight() ? 12.5 : 14)
           .fontWeight(FontWeight.Medium)
           .fontColor(Theme.color('text'))

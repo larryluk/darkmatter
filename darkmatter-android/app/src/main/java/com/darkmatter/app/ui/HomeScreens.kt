@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +51,7 @@ import com.darkmatter.app.model.effectiveRemoteHost
 import com.darkmatter.app.model.intranetTabId
 import com.darkmatter.app.ssh.TunnelEngine
 import com.darkmatter.app.store.AppStore
+import com.darkmatter.app.store.IntranetSyncLogic
 import androidx.compose.ui.text.TextStyle
 import kotlin.math.roundToInt
 
@@ -443,6 +445,41 @@ private fun RestoreBanner(count: Int) {
     }
 }
 
+@Composable
+private fun IntranetSyncBanner() {
+    val c = dmColors()
+    val running = AppStore.intranetSync.running
+    val text = if (running) IntranetSyncLogic.MSG_SCANNING_BANNER else AppStore.intranetSyncBanner
+    if (text.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp))
+            .background(c.warnSoft).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (running) {
+            DmSpinner(c.accent, size = 16.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        DmText(text, c.text, 13.sp, Modifier.weight(1f).padding(vertical = 8.dp, horizontal = 10.dp), maxLines = 2, lineBreak = LineBreak.Heading)
+        if (!running) {
+            if (AppStore.intranetSync.finished && AppStore.intranetSync.matched.isNotEmpty()) {
+                DmText(
+                    "查看", c.accent, 13.sp,
+                    Modifier.clip(RoundedCornerShape(8.dp)).noRippleClick { AppStore.openSheet("syncresult") }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    weight = FontWeight.Medium
+                )
+            }
+            DmText(
+                "好的", c.accent, 13.sp,
+                Modifier.clip(RoundedCornerShape(8.dp)).noRippleClick { AppStore.dismissIntranetSyncBanner() }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                weight = FontWeight.Medium
+            )
+        }
+    }
+}
+
 fun startAllTunnels(onDone: () -> Unit = {}) {
     val rest = AppStore.tunnels.filter { it.status != "up" }
     if (rest.isEmpty()) { AppStore.toast("所有隧道都已连接"); onDone(); return }
@@ -529,21 +566,11 @@ private fun FilterEmpty(onClear: () -> Unit) {
     }
 }
 
-private fun matchesSearch(t: Tunnel, q: String): Boolean {
-    if (q.isEmpty()) return true
-    val h = AppStore.host(t.hostId)
-    val hay = listOf(
-        h?.name ?: "", h?.addr ?: "", h?.user ?: "",
-        t.name, t.rp.toString(), t.lp.toString(), t.rhost, effectiveRemoteHost(t.rhost)
-    )
-    return hay.any { it.lowercase().contains(q) }
-}
+private fun matchesSearch(t: Tunnel, q: String): Boolean =
+    IntranetSyncLogic.tunnelMatchesQuery(t, AppStore.host(t.hostId), q)
 
-private fun matchesIntranetSearch(s: IntranetService, q: String): Boolean {
-    if (q.isEmpty()) return true
-    val hay = listOf(s.host, s.port.toString(), s.title)
-    return hay.any { it.lowercase().contains(q) }
-}
+private fun matchesIntranetSearch(s: IntranetService, q: String): Boolean =
+    IntranetSyncLogic.intranetMatchesQuery(s, AppStore.tunnel(s.sourceTunnelId), q)
 
 private fun tunnelSuggestionStatus(t: Tunnel): String = when (t.status) {
     "up" -> "已连接"
@@ -685,8 +712,9 @@ private fun TunnelSuggestionRow(t: Tunnel, checked: Boolean, onToggle: () -> Uni
         SuggestionCheck(checked)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
+            val displayName = IntranetSyncLogic.tunnelDisplayName(t)
             DmText(
-                (if (t.name.isNotBlank()) t.name + " · " else "") + "远程 :${t.rp} → 本地 :${t.lp}",
+                (if (displayName.isNotBlank()) displayName + " · " else "") + "远程 :${t.rp} → 本地 :${t.lp}",
                 c.text, 13.5.sp, mono = true, weight = FontWeight.Medium, maxLines = 1
             )
             Spacer(Modifier.height(2.dp))
@@ -1002,6 +1030,11 @@ fun HomeScreen() {
                         }
                     }
                 }
+                if (AppStore.intranetSync.running || AppStore.intranetSyncBanner.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
+                        IntranetSyncBanner()
+                    }
+                }
                 if (totalCount == 0) {
                     Column(
                         Modifier.fillMaxWidth().weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 30.dp),
@@ -1016,7 +1049,10 @@ fun HomeScreen() {
                         DmText("还没有隧道", c.text, 17.sp, weight = FontWeight.Medium)
                         Spacer(Modifier.height(6.dp))
                         DmText(
-                            "添加主机后，在侧边栏主机的「更多」菜单中新建隧道，\n远程服务就能在本地使用。",
+                            if (AppStore.settings.intranetEnabled)
+                                "添加主机后，在侧边栏主机的「更多」菜单中新建隧道；\n也可在「内网」主机「更多」菜单添加或同步网页服务。"
+                            else
+                                "添加主机后，在侧边栏主机的「更多」菜单中新建隧道，\n远程服务就能在本地使用。",
                             c.text2, 13.5.sp, lineHeight = 21.5.sp, align = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(22.dp))
@@ -1100,6 +1136,11 @@ fun HomeScreen() {
                 TopBar("隧道", leftIcon = "menu", onLeft = { AppStore.openDrawer() }) {
                     IconButton44("plus", "添加", { AppStore.editingHostId = ""; AppStore.go(AppStore.SCREEN_ADD_HOST) })
                 }
+                if (AppStore.intranetSync.running || AppStore.intranetSyncBanner.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                        IntranetSyncBanner()
+                    }
+                }
                 if (totalCount == 0) {
                     Column(
                         Modifier.fillMaxWidth().weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 60.dp),
@@ -1114,7 +1155,10 @@ fun HomeScreen() {
                         DmText("还没有隧道", c.text, 17.sp, weight = FontWeight.Medium)
                         Spacer(Modifier.height(6.dp))
                         DmText(
-                            "添加主机后，在侧边栏主机的「更多」菜单中新建隧道，\n远程服务就能在本地使用。",
+                            if (AppStore.settings.intranetEnabled)
+                                "添加主机后，在侧边栏主机的「更多」菜单中新建隧道；\n也可在「内网」主机「更多」菜单添加或同步网页服务。"
+                            else
+                                "添加主机后，在侧边栏主机的「更多」菜单中新建隧道，\n远程服务就能在本地使用。",
                             c.text2, 13.5.sp, lineHeight = 21.5.sp, align = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(22.dp))

@@ -56,6 +56,7 @@ import com.darkmatter.app.model.isValidRemoteHost
 import com.darkmatter.app.model.parseSshCommand
 import com.darkmatter.app.ssh.TunnelEngine
 import com.darkmatter.app.store.AppStore
+import com.darkmatter.app.store.IntranetSyncLogic
 import com.darkmatter.app.store.NetUtil
 
 @Composable
@@ -437,8 +438,9 @@ fun RulesScreen() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                if (t.name.isNotBlank()) {
-                                    DmText(t.name, c.text, 14.sp, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1)
+                                val displayName = IntranetSyncLogic.tunnelDisplayName(t)
+                                if (displayName.isNotBlank()) {
+                                    DmText(displayName, c.text, 14.sp, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1)
                                 }
                                 DmText("远程 :${t.rp} → 本地 :${t.lp}", c.text, 14.sp, Modifier.fillMaxWidth(), mono = true, maxLines = 1)
                                 if (effectiveRemoteHost(t.rhost) != "127.0.0.1") {

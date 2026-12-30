@@ -58,6 +58,7 @@ import com.darkmatter.app.model.formatFingerprint
 import com.darkmatter.app.ssh.KeyService
 import com.darkmatter.app.ssh.TunnelEngine
 import com.darkmatter.app.store.AppStore
+import com.darkmatter.app.store.IntranetSyncLogic
 import com.darkmatter.app.store.NetUtil
 import com.darkmatter.app.service.KeepAlive
 
@@ -132,7 +133,7 @@ fun DetailScreen() {
                     if (t.status == "up" && t.web != null) {
                         Spacer(Modifier.height(16.dp))
                         PrimaryButton(
-                            "在应用内打开 " + t.web.title, { AppStore.openWebTab(t.id) },
+                            "在应用内打开 " + IntranetSyncLogic.tunnelDisplayName(t, t.web.title), { AppStore.openWebTab(t.id) },
                             Modifier.fillMaxWidth(), icon = "globe"
                         )
                     }
@@ -172,7 +173,7 @@ fun DetailScreen() {
                 if (t.status == "up" && t.web != null) {
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(
-                        "在应用内打开 " + t.web.title, { AppStore.openWebTab(t.id) },
+                        "在应用内打开 " + IntranetSyncLogic.tunnelDisplayName(t, t.web.title), { AppStore.openWebTab(t.id) },
                         Modifier.fillMaxWidth(), icon = "globe"
                     )
                 }
@@ -275,9 +276,10 @@ private fun DetailHero(t: Tunnel, host: Host?, hbSec: Int, card: Boolean) {
             Spacer(Modifier.width(7.dp))
             DmText(detailStatusText(t), detailStatusColor(t, c), 14.sp, weight = FontWeight.Medium)
         }
-        if (t.name.isNotBlank()) {
+        val displayName = IntranetSyncLogic.tunnelDisplayName(t)
+        if (displayName.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            DmText(t.name, c.text, 18.sp, weight = FontWeight.SemiBold, maxLines = 1)
+            DmText(displayName, c.text, 18.sp, weight = FontWeight.SemiBold, maxLines = 1)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -391,7 +393,7 @@ private fun RetryCard(t: Tunnel) {
 private fun MappingKvRows(t: Tunnel, host: Host?, ctx: android.content.Context) {
     val c = dmColors()
     var expanded by remember { mutableStateOf(false) }
-    KvRow("隧道名", t.name.ifEmpty { "未命名" })
+    KvRow("隧道名", IntranetSyncLogic.tunnelDisplayName(t).ifEmpty { "未命名" })
     KvRow(
         "本地", "127.0.0.1:" + t.lp, mono = true, icon = "copy",
         topBorder = true, onClick = { copyWithToast(ctx, "本地地址", "127.0.0.1:" + t.lp, "已复制本地地址") }

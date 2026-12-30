@@ -36,8 +36,7 @@ export struct WebPage {
   }
 
   private shellTitle(): string {
-    const t = this.current();
-    return t !== null && t.web !== null ? t.web.title : '网页服务';
+    return AppStore.webTabTitle(AppStore.currentWebTunnelId);
   }
 
   private shellUrl(): string {

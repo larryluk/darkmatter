@@ -17,7 +17,7 @@ namespace DarkMatter.Core
     {
         public event Action<CoreEvent> OnEvent;
 
-        public string Version { get { return "1.2.1"; } }
+        public string Version { get { return "1.2.2"; } }
         public bool SystemDark { get; private set; }
         public string LanIp { get; private set; }
         public string SshDirectory { get; private set; }
@@ -296,7 +296,10 @@ namespace DarkMatter.Core
                 Host = i.Host,
                 Port = i.Port,
                 Scheme = i.Scheme,
-                Title = i.Title
+                Title = i.Title,
+                Name = i.Name ?? "",
+                SourceHostId = i.SourceHostId ?? "",
+                SourceTunnelId = i.SourceTunnelId ?? ""
             };
         }
 

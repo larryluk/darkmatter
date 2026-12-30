@@ -225,7 +225,7 @@ namespace DarkMatter.Tests
                 var snap = core.GetSnapshot();
                 Program.Check(snap.DefaultKeys.Count == 2 && snap.Keys.Count == 0, "Snapshot 含 defaultKeys 且 keys 为空");
                 Program.Check(snap.Meta.KeyCount == snap.Keys.Count + snap.DefaultKeys.Count, "snapshot meta.keyCount 包含默认密钥");
-                Program.Check(snap.Meta.Version == core.Version && core.Version == "1.2.1", "Snapshot meta.version 为 1.2.1");
+                Program.Check(snap.Meta.Version == core.Version && core.Version == "1.2.2", "Snapshot meta.version 为 1.2.2");
                 Program.Check(snap.Meta.Platform == "Windows", "Snapshot meta.platform 为 Windows");
                 Program.Check(core.GetKeyPrivate("no-such-id") == "", "未知 id 私钥为空");
                 Program.Check(core.GetKey("no-such-id") == null, "未知 id GetKey 为 null");

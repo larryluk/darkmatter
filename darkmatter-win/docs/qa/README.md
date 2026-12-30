@@ -19,7 +19,6 @@
 | `templates/TEST-EXECUTION-TRACKING.csv` | 执行追踪表，已预置全部 141 条用例，状态均为「Not Started」 |
 | `templates/BUG-TRACKING-TEMPLATE.csv` | 缺陷登记表 |
 | `templates/WEEKLY-PROGRESS-REPORT.md` | 周报模板 |
-| `BASELINE-METRICS.md` | 测试前的基线快照 |
 | `MASTER-QA-PROMPT.md` | 交给 AI 自动执行测试的提示词 |
 
 ---
@@ -33,11 +32,7 @@
 
 用例文档是唯一依据；追踪表只记录状态，不要在追踪表里修改用例内容。若用例文档有增删，重新生成追踪表：
 
-```bash
-python3 tests/tools/sync_tracking.py
-```
-
-（已登记的执行结果会保留。）
+> 同步脚本仅随鸿蒙版提供：在仓库根执行 `python3 darkmatter-harmonyos/tests/tools/sync_tracking.py`（它只重写 `darkmatter-harmonyos/tests/docs/templates/TEST-EXECUTION-TRACKING.csv`，保留 Status 非 Not Started 的旧行）。其他平台副本没有同步脚本，请按用例文档手工核对追踪表。
 
 ---
 

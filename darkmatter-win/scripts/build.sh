@@ -7,7 +7,7 @@ DOTNET="${DOTNET:-}"
 if [ -z "$DOTNET" ]; then
   if [ -x "$HOME/.dotnet/dotnet" ]; then DOTNET="$HOME/.dotnet/dotnet"; else DOTNET="$(command -v dotnet)"; fi
 fi
-VERSION="1.2.1"
+VERSION="1.2.2"
 CONFIG="${CONFIG:-Release}"
 
 echo "== build Core =="

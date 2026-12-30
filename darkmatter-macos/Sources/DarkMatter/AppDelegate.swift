@@ -308,12 +308,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                 var port = 0
                 if let p = body["port"] as? Int { port = p }
                 else if let s = body["port"] as? String, let p = Int(s) { port = p }
-                Task { await self.core.addIntranet(host: host, port: port) }
+                let name = body["name"] as? String ?? ""
+                Task { await self.core.addIntranet(host: host, port: port, name: name) }
             }
         case "deleteIntranet":
             if let id = body["id"] as? String {
                 Task { self.core.deleteIntranet(id) }
             }
+        case "syncIntranet":
+            Task { await self.core.syncIntranet() }
         case "clearCredentials":
             Task { await self.core.clearCredentials() }
         default:
@@ -414,6 +417,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             sendJS("window.dmReceive(" + jsonObject(["type": "tunnelAdded", "ok": ok, "error": error ?? NSNull()]) + ")")
         case .intranetAdded(let ok, let id, let error):
             sendJS("window.dmReceive(" + jsonObject(["type": "intranetAdded", "ok": ok, "id": id ?? NSNull(), "error": error ?? NSNull()]) + ")")
+        case .intranetSync(let result):
+            sendCodable(["type": "intranetSync"], key: "result", value: result)
         case .hostSaved(let ok, let error, let editing):
             sendJS("window.dmReceive(" + jsonObject(["type": "hostSaved", "ok": ok, "error": error ?? NSNull(), "editing": editing]) + ")")
         }

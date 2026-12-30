@@ -43,7 +43,7 @@ function githubMark() {
 var WEB_PORTS = [80, 443, 3000, 5000, 8000, 8080, 8443, 8888, 9000, 9090];
 var RING = 138.2;
 var HB_OPTIONS = [10, 30, 60];
-var APP_VERSION = '1.2.1';
+var APP_VERSION = '1.2.2';
 var INTRANET_ID = '__intranet__';
 
 /* ---------- 数据与界面状态 ---------- */
@@ -64,7 +64,9 @@ var UI = {
   sheetBusy: false,
   form: null,
   rules: { hostId: '', rhost: '', rp: '', lp: '', lan: false, err: '', errs: {}, note: '' },
-  intranet: { host: '', port: '', err: '', errs: {}, busy: false },
+  intranet: { host: '', port: '', name: '', err: '', errs: {}, busy: false },
+  sync: null,
+  syncBanner: '',
   renameName: '',
   keyForm: { name: '', bits: 3072, busy: false, err: '' },
   impForm: { name: '', pem: '', busy: false, err: '' },
@@ -115,6 +117,90 @@ function intranetItem(id) {
   return null;
 }
 function intranetUrl(i) { return (i.scheme === 'https' ? 'https' : 'http') + '://' + i.host + ':' + i.port; }
+function trimName(s) { return String(s == null ? '' : s).trim(); }
+function tunnelDisplayName(t) {
+  if (!t) return '';
+  var n = trimName(t.name);
+  if (n) return n;
+  if (t.web) { var wt = trimName(t.web.title); if (wt) return wt; }
+  return '';
+}
+function intranetDisplayName(i) {
+  if (!i) return '';
+  var n = trimName(i.name);
+  if (n) return n;
+  if (i.sourceTunnelId) {
+    var st = tun(i.sourceTunnelId);
+    if (st) { var tn = trimName(st.name); if (tn) return tn; }
+  }
+  var title = trimName(i.title);
+  if (title) return title;
+  return String(i.host || '') + ':' + i.port;
+}
+function intranetSearchText(i) {
+  if (!i) return '';
+  var st = i.sourceTunnelId ? tun(i.sourceTunnelId) : null;
+  return [
+    i.name || '',
+    st ? (st.name || '') : '',
+    st && st.web ? (st.web.title || '') : '',
+    i.title || '',
+    i.host || '',
+    String(i.port || '')
+  ].join(' ').toLowerCase();
+}
+function syncState() {
+  if (!UI.sync) UI.sync = { started: false, done: false, ok: true, error: '', matched: 0, added: 0, updated: 0, discovered: 0, matches: [] };
+  return UI.sync;
+}
+function syncRunning() {
+  var s = syncState();
+  return !!(s.started && !s.done);
+}
+function syncSummaryText(s) {
+  return '发现 ' + (Number(s && s.matched) || 0) + ' 台匹配主机 · 新增 ' + (Number(s && s.added) || 0) + ' 个网页服务 · 更新 ' + (Number(s && s.updated) || 0) + ' 个';
+}
+/* 同步结果面板主机行副标题：行首已显示 ip 时，回退展示名 ip:port 改写为「port 端口」，避免同一行 ip 出现两次 */
+function syncMatchSubtitle(ip, names) {
+  var host = String(ip == null ? '' : ip);
+  var part = host ? host + ':' : '';
+  var shown = [];
+  (names || []).forEach(function (raw) {
+    var n = String(raw == null ? '' : raw).trim();
+    if (!n) return;
+    if (part && n.indexOf(part) === 0) {
+      var rest = n.slice(part.length);
+      if (/^[0-9]+$/.test(rest)) n = rest + ' 端口';
+    }
+    shown.push(n);
+  });
+  if (!host) return shown.join('、');
+  return shown.length ? host + ' · ' + shown.join('、') : host;
+}
+/* 同步结束后的首页横幅文案：无匹配 / 有匹配无可访问服务 / 发现并新增或更新 */
+function syncBannerText(s) {
+  if (!s || !s.ok) return (s && s.error) || '同步失败，请重试';
+  var matched = Number(s.matched) || 0;
+  if (matched === 0) return '未发现与已保存主机指纹一致的内网设备';
+  var added = Number(s.added) || 0;
+  var updated = Number(s.updated) || 0;
+  var discovered = Number(s.discovered) || 0;
+  var suffix = '';
+  if (added > 0 && updated > 0) suffix = '（新增 ' + added + ' · 更新 ' + updated + '）';
+  else if (added > 0) suffix = '（新增 ' + added + '）';
+  else if (updated > 0) suffix = '（更新 ' + updated + '）';
+  if (suffix) return '发现 ' + (discovered || (added + updated)) + ' 个网页服务' + suffix;
+  if (discovered > 0) return '发现 ' + discovered + ' 个网页服务，均已在列表中';
+  return '已匹配 ' + matched + ' 台主机，未发现可访问的网页服务';
+}
+function startIntranetSync() {
+  if (syncRunning()) return;
+  UI.sync = { started: true, done: false, ok: true, error: '', matched: 0, added: 0, updated: 0, discovered: 0, matches: [] };
+  UI.syncBanner = '';
+  render();
+  toast('正在扫描内网网段…');
+  send('syncIntranet');
+}
 function hostLabel(id) { if (id === INTRANET_ID) return '内网'; var h = host(id); return h ? h.name : '未知主机'; }
 function listTotal() { return S.tunnels.length + intranetList().length; }
 function key(id) {
@@ -431,7 +517,7 @@ function structuralSig(st) {
         t.web ? [t.web.title, t.web.scheme, t.web.status].join('/') : '', t.retries, t.retryIn > 0 ? 1 : 0,
         t.reconnected, t.lastError || ''];
     }),
-    intranet: (st.intranet || []).map(function (i) { return [i.id, i.host, i.port, i.scheme, i.title || '']; }),
+    intranet: (st.intranet || []).map(function (i) { return [i.id, i.host, i.port, i.scheme, i.title || '', i.name || '', i.sourceHostId || '', i.sourceTunnelId || '']; }),
     keys: (st.keys || []).map(keySig),
     defaultKeys: (st.defaultKeys || []).map(keySig),
     settings: [s.themeMode, s.hbSeconds, s.defaultLan, s.autoReconnect, s.idleMinutes || 0, !!s.intranetEnabled],
@@ -620,7 +706,7 @@ function sideHTML(entry) {
 function tunnelMatchesSearch(t, q) {
   if (!q) return true;
   var hs = host(t.hostId);
-  var fields = [hs ? hs.name : '', hs ? hs.addr : '', hs ? hs.user : '', t.name || '', String(t.rp), String(t.lp), t.rhost || '', effectiveRemote(t)];
+  var fields = [hs ? hs.name : '', hs ? hs.addr : '', hs ? hs.user : '', t.name || '', (t.web && t.web.title) || '', tunnelDisplayName(t), String(t.rp), String(t.lp), t.rhost || '', effectiveRemote(t)];
   for (var i = 0; i < fields.length; i++) {
     if (String(fields[i] || '').toLowerCase().indexOf(q) >= 0) return true;
   }
@@ -745,9 +831,7 @@ function visibleIntranet() {
   return items.filter(function (i) {
     if (anyPicked && pickedH.indexOf(INTRANET_ID) < 0) return false;
     if (!q) return true;
-    return String(i.host || '').toLowerCase().indexOf(q) >= 0 ||
-      String(i.port).indexOf(q) >= 0 ||
-      String(i.title || '').toLowerCase().indexOf(q) >= 0;
+    return intranetSearchText(i).indexOf(q) >= 0;
   });
 }
 function listCount() {
@@ -772,10 +856,11 @@ function cardHTML(t) {
         : '<span class="tag">TCP</span>';
   var quickIcon = t.status === 'up' ? 'stop' : 'play';
   var quickLabel = t.status === 'up' ? '停止隧道' : '启动隧道';
+  var tdname = tunnelDisplayName(t);
   return '<div class="card' + (down ? ' down' : '') + '" role="button" tabindex="0" data-act="open-tunnel" data-id="' + t.id + '">' +
     '<div class="t1">' + st + ms + '<span class="grow"></span>' + tag +
     '<button class="ib" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2)" data-act="quick-toggle" data-id="' + t.id + '" aria-label="' + quickLabel + '" title="' + quickLabel + '">' + ic(quickIcon) + '</button></div>' +
-    (t.name ? '<div class="tname">' + esc(t.name) + '</div>' : '') +
+    (tdname ? '<div class="tname">' + esc(tdname) + '</div>' : '') +
     '<div class="ports"><span class="pp"><em>远程</em><b>:' + t.rp + '</b></span><span class="to">' + ic('arrow') + '</span><span class="pp"><em>本地</em><b>:' + t.lp + '</b></span></div>' +
     '<div class="t3"><span class="who">' + esc(hs ? hs.name : '未知主机') + ' · ' + (t.lan ? '局域网可访问' : '仅本机访问') + '</span>' +
     '<span class="hbn">' + ic('pulse') + '<span data-hbs="' + t.id + '">' + esc(hbLeft(t)) + '</span></span></div>' +
@@ -783,11 +868,14 @@ function cardHTML(t) {
 }
 function intranetCardHTML(i) {
   var url = intranetUrl(i);
+  var dname = intranetDisplayName(i);
+  var title = trimName(i.title);
   return '<div class="card webcard" role="button" tabindex="0" data-act="open-intranet" data-id="' + esc(i.id) + '">' +
     '<div class="t1"><span class="tag">内网</span><span class="tag web">' + ic('globe') + '网页</span><span class="grow"></span>' +
     '<button class="ib" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2)" data-act="intranet-more" data-id="' + esc(i.id) + '" aria-label="更多操作" title="更多操作">' + ic('more') + '</button></div>' +
+    (dname ? '<div class="tname">' + esc(dname) + '</div>' : '') +
     '<div class="ports"><span class="pp"><b>' + esc(url) + '</b></span></div>' +
-    (i.title ? '<div class="t3"><span class="who">' + esc(i.title) + '</span></div>' : '<div class="t3"></div>') +
+    (title && title !== dname ? '<div class="t3"><span class="who">' + esc(title) + '</span></div>' : '<div class="t3"></div>') +
     '</div>';
 }
 function screenHome() {
@@ -798,8 +886,18 @@ function screenHome() {
     '<button class="ib" data-act="add-host" aria-label="添加主机">' + ic('plus') + '</button>';
   var h = mh(left, '隧道', right, listCount() + ' 条隧道 · ' + webs + ' 个网页服务');
   h += '<div class="mbody" data-scroll="main">';
+  if (syncRunning()) {
+    h += '<div class="restore-banner"><span class="spin" style="width:16px;height:16px;flex:none" aria-hidden="true"></span>' +
+      '<span class="rb-text">正在扫描内网网段，请稍候…</span></div>';
+  } else if (UI.syncBanner) {
+    var syHome = syncState();
+    var canViewSync = !!(syHome.started && syHome.done && syHome.ok && (Number(syHome.matched) || 0) > 0);
+    h += '<div class="restore-banner">' + ic('globe') + '<span class="rb-text">' + esc(UI.syncBanner) + '</span>' +
+      (canViewSync ? '<button class="rb-btn primary" data-act="sync-result-open">查看</button>' : '') +
+      '<button class="rb-btn' + (canViewSync ? '' : ' primary') + '" data-act="dismiss-sync-banner">好的</button></div>';
+  }
   if (!listTotal()) {
-    h += '<div class="empty tall"><div class="empty-ico"><img src="logo.png" alt=""></div><b>还没有隧道</b><p>添加主机后，在侧边栏主机的「更多」菜单里选择「新建隧道」，<br>远程服务就能在本地使用。</p><button class="btn primary" data-act="add-host">添加主机</button></div>';
+    h += '<div class="empty tall"><div class="empty-ico"><img src="logo.png" alt=""></div><b>还没有隧道</b><p>' + (intranetOn() ? '添加主机后，在侧边栏主机的「更多」菜单里选择「新建隧道」；<br>也可以在「内网」主机的「更多」菜单中添加或同步网页服务。' : '添加主机后，在侧边栏主机的「更多」菜单里选择「新建隧道」，<br>远程服务就能在本地使用。') + '</p><button class="btn primary" data-act="add-host">添加主机</button></div>';
   } else {
     var lastUp = S.tunnels.filter(function (t) { return t.lastUp && t.status !== 'up'; }).length;
     if (lastUp > 0 && !UI.restoreDismissed) {
@@ -894,7 +992,7 @@ function screenAddHost(entry) {
 
 /* ---------- 添加内网网页 ---------- */
 function intranetForm() {
-  if (!UI.intranet) UI.intranet = { host: '', port: '', err: '', errs: {}, busy: false };
+  if (!UI.intranet) UI.intranet = { host: '', port: '', name: '', err: '', errs: {}, busy: false };
   return UI.intranet;
 }
 function screenIntranet() {
@@ -907,6 +1005,7 @@ function screenIntranet() {
     (e.host ? '<div class="err" style="width:100%;padding-left:104px;margin:0">' + esc(e.host) + '</div>' : '') + '</div>';
   h += '<div class="frow" style="flex-wrap:wrap"><label for="f-iport">端口</label><input id="f-iport" data-field="port" type="number" value="' + esc(f.port) + '" placeholder="服务端口，例如 8080">' +
     (e.port ? '<div class="err" style="width:100%;padding-left:104px;margin:0">' + esc(e.port) + '</div>' : '') + '</div>';
+  h += '<div class="frow" style="flex-wrap:wrap"><label for="f-iname">服务名</label><input id="f-iname" data-field="name" value="' + esc(f.name || '') + '" placeholder="选填，留空时显示网页标题" autocomplete="off" spellcheck="false"></div>';
   h += '</div>';
   if (f.err) h += '<div class="err">' + esc(f.err) + '</div>';
   h += '<div class="hint">内网模式不经过 SSH 隧道，直接访问该地址；只有探测到网页服务才会创建。</div>';
@@ -1037,7 +1136,8 @@ function screenDetail(entry) {
     : off ? '<span class="st off"><i class="dot"></i>已停止</span>' : '<span class="st"><i class="dot"></i>已连接</span>';
   h += mh(ib('back', 'back', '返回'), '隧道详情', ib('open-tunnel-more', 'more', '更多操作', ' data-id="' + t.id + '"'));
   h += '<div class="mbody" data-scroll="main"><div class="cols2"><div>';
-  h += '<div class="hero">' + st + (t.name ? '<div class="hero-name">' + esc(t.name) + '</div>' : '') + '<div class="hero-ports mono">远程 :' + t.rp + ' → 本地 :' + t.lp + '</div><div class="hero-sub">' + esc(hs.name) + (effectiveRemote(t) !== '127.0.0.1' ? ' · ' + esc(effectiveRemote(t)) : '') + ' · <span data-hero-sub="' + t.id + '">' + esc(heroSub(t)) + '</span></div>';
+  var tdname = tunnelDisplayName(t);
+  h += '<div class="hero">' + st + (tdname ? '<div class="hero-name">' + esc(tdname) + '</div>' : '') + '<div class="hero-ports mono">远程 :' + t.rp + ' → 本地 :' + t.lp + '</div><div class="hero-sub">' + esc(hs.name) + (effectiveRemote(t) !== '127.0.0.1' ? ' · ' + esc(effectiveRemote(t)) : '') + ' · <span data-hero-sub="' + t.id + '">' + esc(heroSub(t)) + '</span></div>';
   if (t.lastError && t.status !== 'up') h += '<div class="msg-box">失败原因：' + esc(t.lastError) + '</div>';
   h += '</div>';
   h += '<div class="group"><div class="hbcard"><div class="ring"><svg viewBox="0 0 64 64"><circle class="tr" cx="32" cy="32" r="22"/><circle class="pr" cx="32" cy="32" r="22" data-ring="' + t.id + '" style="stroke-dashoffset:' + (RING * (1 - hbPct(t))).toFixed(1) + '"/></svg><span class="mono" data-hbs="' + t.id + '">' + esc(hbLeft(t)) + '</span></div>' +
@@ -1047,7 +1147,7 @@ function screenDetail(entry) {
   if (t.status !== 'up') h += '<div class="hint" style="margin:0;padding:0 16px 12px">隧道运行中才能发送心跳</div>';
   h += '</div>';
   if (t.status === 'up' && t.web) {
-    h += '<button class="btn primary block" style="margin-bottom:16px" data-act="open-tunnel" data-id="' + t.id + '">' + ic('ext') + '在系统浏览器中打开 ' + esc(t.web.title) + '</button>';
+    h += '<button class="btn primary block" style="margin-bottom:16px" data-act="open-tunnel" data-id="' + t.id + '">' + ic('ext') + '在系统浏览器中打开 ' + esc(tdname || t.web.title) + '</button>';
   }
   h += '</div><div>';
   h += '<div class="sec first">映射</div><div class="group">';
@@ -1060,7 +1160,7 @@ function screenDetail(entry) {
   h += '</div><div class="sec">操作</div><div class="group">';
   var mainLabel = t.status === 'up' ? '停止隧道' : (t.status === 'down' ? '立即重连' : '启动隧道');
   var mainIcon = t.status === 'up' ? 'stop' : 'play';
-  h += '<button class="frow link" data-act="rename-tunnel-open" data-id="' + t.id + '"><span class="ic">' + ic('sliders') + '</span><span class="tx">修改隧道名</span><span class="sub" style="flex:none;margin:0">' + (t.name ? esc(t.name) : '未命名') + '</span></button>';
+  h += '<button class="frow link" data-act="rename-tunnel-open" data-id="' + t.id + '"><span class="ic">' + ic('sliders') + '</span><span class="tx">修改隧道名</span><span class="sub" style="flex:none;margin:0">' + (tdname ? esc(tdname) : '未命名') + '</span></button>';
   h += '<button class="frow link" data-act="toggle-tunnel" data-id="' + t.id + '"><span class="ic">' + ic(mainIcon) + '</span><span class="tx">' + mainLabel + '</span></button>';
   h += '<button class="frow link danger" data-act="del-tunnel-open" data-id="' + t.id + '"><span class="ic">' + ic('trash') + '</span><span class="tx">删除映射</span></button>';
   h += '</div>';
@@ -1154,12 +1254,12 @@ function screenSettings() {
   var idleMin = Number(S.settings.idleMinutes) || 0;
   var idleOn = idleMin > 0;
   var idleShown = UI.idleDraft != null ? UI.idleDraft : (idleOn ? String(idleMin) : '30');
-  h += '<div class="frow"><span class="tx"><span class="val">空闲自动释放会话</span><span class="sub">' + (idleOn ? '主机没有运行中的隧道且空闲超过 N 分钟后自动断开 SSH 会话' : '一直不释放') + '</span></span><button class="switch" role="switch" aria-checked="' + (idleOn ? 'true' : 'false') + '" data-act="toggle-idle-release" aria-label="空闲自动释放会话"></button></div>';
+  h += '<div class="frow"><span class="tx"><span class="val">空闲自动释放会话</span><span class="sub">' + (idleOn ? '主机没有运行中的隧道且空闲超过 ' + idleMin + ' 分钟后自动断开 SSH 会话' : '一直不释放') + '</span></span><button class="switch" role="switch" aria-checked="' + (idleOn ? 'true' : 'false') + '" data-act="toggle-idle-release" aria-label="空闲自动释放会话"></button></div>';
   if (idleOn) {
-    h += '<div class="frow" style="flex-wrap:wrap"><label for="idle-min">空闲分钟</label><input id="idle-min" data-idle="1" type="number" min="1" max="1440" value="' + esc(idleShown) + '" placeholder="30" style="max-width:120px"><span style="font-size:13px;color:var(--text-3)">分钟（1–1440）</span></div>';
-    h += '<div class="hint" style="margin:0;padding:2px 16px 14px">主机没有运行中的隧道且空闲超过 ' + esc(String(idleMin)) + ' 分钟后自动断开 SSH 会话</div>';
+    h += '<div class="frow" style="flex-wrap:wrap"><label for="idle-min">空闲超过</label><input id="idle-min" data-idle="1" type="number" min="1" max="1440" value="' + esc(idleShown) + '" placeholder="30" style="max-width:120px"><span style="font-size:13px;color:var(--text-3)">分钟（1–1440）</span></div>';
+    h += '<div class="hint" style="margin:0;padding:2px 16px 14px">「空闲」指该主机当前没有任何运行中的隧道；有隧道运行时不会释放会话。</div>';
   }
-  h += '</div><div class="hint">以上两项只影响之后新建的映射，不会改动已有映射；已有隧道可在详情页单独调整自动重连。</div>';
+  h += '</div><div class="hint">「默认允许局域网访问」与「新隧道自动重连」只影响之后新建的映射，不会改动已有映射；已有隧道可在详情页单独调整自动重连。</div>';
   h += '<div class="sec">安全</div><div class="group"><div class="frow"><span class="tx"><span class="val" style="color:var(--danger)">清除所有凭据</span><span class="sub">删除已保存的主机密码与私钥，配置保留</span></span><button class="btn sm danger" data-act="open-clear-creds">清除</button></div></div>';
   h += '<div class="hint">主机密码与私钥保存在系统凭据库中，不会以明文写入应用数据文件。</div>';
   h += updateBlockHTML();
@@ -1260,7 +1360,9 @@ function sheetHTML(sh) {
     return sheetShell(esc(hs2.name), esc(hs2.addr) + ':' + hs2.port + ' · ' + (hs2.up ? '已连接' : '未连接'), b8);
   }
   if (sh.kind === 'intranetMenu') {
-    var bIM = '<div class="group"><button class="frow link" data-act="intranet-add-open"><span class="ic">' + ic('plus') + '</span><span class="tx">添加网页服务</span></button></div>' +
+    var srunWin = (function () { var z = syncState(); return z.started && !z.done; })();
+    var bIM = '<div class="group"><button class="frow link" data-act="intranet-sync-open"' + (srunWin ? ' disabled' : '') + '><span class="ic">' + ic('refresh') + '</span><span class="tx">同步网页服务</span></button>' +
+      '<button class="frow link" data-act="intranet-add-open"><span class="ic">' + ic('plus') + '</span><span class="tx">添加网页服务</span></button></div>' +
       '<div class="sheet-actions"><button class="btn block" data-act="close-sheet">取消</button></div>';
     return sheetShell('内网', (S.intranet || []).length + ' 个网页服务', bIM);
   }
@@ -1331,16 +1433,41 @@ function sheetHTML(sh) {
       b13 += '<div class="group">';
       intranets.forEach(function (i) {
         var iu = intranetUrl(i);
-        b13 += '<button class="pick" data-act="open-intranet" data-id="' + esc(i.id) + '"><span class="ic" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;color:var(--text-2)">' + ic('globe') + '</span><span><b>' + esc(i.title || iu) + '</b><small>' + esc(iu) + ' · 内网</small></span><span class="chev" style="color:var(--text-3)">' + ic('ext') + '</span></button>';
+        b13 += '<button class="pick" data-act="open-intranet" data-id="' + esc(i.id) + '"><span class="ic" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;color:var(--text-2)">' + ic('globe') + '</span><span><b>' + esc(intranetDisplayName(i)) + '</b><small>' + esc(iu) + ' · 内网</small></span><span class="chev" style="color:var(--text-3)">' + ic('ext') + '</span></button>';
       });
       webs.forEach(function (t) {
-        b13 += '<button class="pick" data-act="open-web-by-id" data-id="' + t.id + '"><span class="ic" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;color:var(--text-2)">' + ic('globe') + '</span><span><b>' + esc(t.web.title) + '</b><small>' + esc(webUrl(t)) + ' · ' + esc(hostName(t.hostId)) + '</small></span><span class="chev" style="color:var(--text-3)">' + ic('ext') + '</span></button>';
+        b13 += '<button class="pick" data-act="open-web-by-id" data-id="' + t.id + '"><span class="ic" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;color:var(--text-2)">' + ic('globe') + '</span><span><b>' + esc(tunnelDisplayName(t) || t.web.title) + '</b><small>' + esc(webUrl(t)) + ' · ' + esc(hostName(t.hostId)) + '</small></span><span class="chev" style="color:var(--text-3)">' + ic('ext') + '</span></button>';
       });
       b13 += '</div>';
     }
     b13 += '<div class="hint" style="margin:0 0 12px">选择后将在系统默认浏览器中打开对应地址。</div>';
     b13 += '<div class="sheet-actions"><button class="btn block" data-act="close-sheet">取消</button></div>';
     return sheetShell('网页服务', '选择要在系统浏览器中打开的服务', b13);
+  }
+  if (sh.kind === 'syncResult') {
+    var sr = syncState();
+    var bsr = '';
+    if (!sr.started) {
+      bsr += '<div class="sync-empty">还没有同步结果</div>';
+    } else if (!sr.done) {
+      bsr += '<div class="sync-status"><span class="spin" style="width:16px;height:16px;flex:none" aria-hidden="true"></span><span>正在扫描内网网段，请稍候…</span></div>';
+    } else if (!sr.ok) {
+      bsr += '<div class="sync-empty">' + esc(sr.error || '同步失败，请重试') + '</div>';
+    } else if (!(Number(sr.matched) || 0)) {
+      bsr += '<div class="sync-empty">未发现与已保存主机指纹一致的内网设备</div>';
+    } else {
+      bsr += '<div class="group sync-list">';
+      (sr.matches || []).forEach(function (m) {
+        var nms = (m.names || []).filter(function (n) { return !!(n && String(n).trim()); });
+        bsr += '<div class="frow sync-row"><span class="ic">' + ic('server') + '</span><span class="tx"><b>' + esc(m.hostName || '未知主机') + '</b>' +
+          '<span class="sub">' + esc(syncMatchSubtitle(m.ip, nms)) + '</span></span></div>';
+      });
+      bsr += '</div>';
+    }
+    bsr += '<div class="row2"><button class="btn" data-act="close-sheet">完成</button>' +
+      '<button class="btn primary" data-act="sync-again"' + (syncRunning() ? ' disabled' : '') + '>重新同步</button></div>';
+    var ssub = (sr.started && sr.done && sr.ok && (Number(sr.matched) || 0) > 0) ? syncSummaryText(sr) : '';
+    return sheetShell('同步结果', esc(ssub), bsr);
   }
   return '';
 }
@@ -1448,7 +1575,7 @@ window.dmReceive = function (ev) {
       var hostVal = added ? added.host : String(inf.host || '').trim();
       var portVal = added ? added.port : (parsePortStrict(inf.port) || 0);
       var schemeVal = added && added.scheme === 'https' ? 'https' : 'http';
-      UI.intranet = { host: '', port: '', err: '', errs: {}, busy: false };
+      UI.intranet = { host: '', port: '', name: '', err: '', errs: {}, busy: false };
       UI.pickedHosts = [INTRANET_ID];
       UI.pickedTunnels = [];
       UI.stack = [];
@@ -1460,6 +1587,28 @@ window.dmReceive = function (ev) {
       inf.err = ev.error || '添加失败，请重试';
       render();
     }
+    return;
+  }
+  if (ev.type === 'intranetSync') {
+    var sy = syncState();
+    if (!ev.done) {
+      sy.started = true;
+      sy.done = false;
+      sy.ok = true;
+      sy.error = '';
+    } else {
+      sy.started = true;
+      sy.done = true;
+      sy.ok = !!ev.ok;
+      sy.error = ev.error || '';
+      sy.matched = Number(ev.matched) || 0;
+      sy.added = Number(ev.added) || 0;
+      sy.updated = Number(ev.updated) || 0;
+      sy.discovered = Number(ev.discovered) || 0;
+      sy.matches = ev.matches || [];
+      UI.syncBanner = syncBannerText(sy);
+    }
+    render();
     return;
   }
 };
@@ -1599,7 +1748,7 @@ function submitIntranet() {
   f.host = hostVal;
   f.busy = true;
   render();
-  send('addIntranet', { host: hostVal, port: portVal });
+  send('addIntranet', { host: hostVal, port: portVal, name: String(f.name || '').trim() });
 }
 function back() {
   if (UI.stack.length) UI.stack.pop();
@@ -1658,11 +1807,27 @@ function handleAct(act, el) {
     case 'intranet-add-open': {
       UI.sheet = null;
       UI.drawer = false;
-      UI.intranet = { host: '', port: '', err: '', errs: {}, busy: false };
+      UI.intranet = { host: '', port: '', name: '', err: '', errs: {}, busy: false };
       UI.stack.push({ name: 'intranet' });
       render();
       break;
     }
+    case 'intranet-sync-open': {
+      UI.sheet = null;
+      startIntranetSync();
+      break;
+    }
+    case 'sync-result-open': {
+      UI.sheet = { kind: 'syncResult' };
+      render();
+      break;
+    }
+    case 'sync-again': {
+      UI.sheet = null;
+      startIntranetSync();
+      break;
+    }
+    case 'dismiss-sync-banner': UI.syncBanner = ''; render(); break;
     case 'intranet-more': UI.sheet = { kind: 'intranetMore', intranetId: id }; render(); break;
     case 'del-intranet-open': UI.sheet = { kind: 'delIntranet', intranetId: id }; render(); break;
     case 'del-intranet-go': {

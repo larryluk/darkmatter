@@ -48,6 +48,7 @@ import com.darkmatter.app.ssh.KeyService
 import com.darkmatter.app.ssh.TunnelEngine
 import com.darkmatter.app.store.AppStore
 import com.darkmatter.app.store.IntranetLogic
+import com.darkmatter.app.store.IntranetSyncLogic
 import com.darkmatter.app.store.NetUtil
 
 @Composable
@@ -189,6 +190,7 @@ fun SheetLayer() {
         "ihmore" -> IntranetHostMoreSheet()
         "intramore" -> IntranetMoreSheet()
         "delintranet" -> DeleteIntranetSheet()
+        "syncresult" -> SyncResultSheet()
     }
 }
 
@@ -457,6 +459,11 @@ private fun IntranetHostMoreSheet() {
     val count = AppStore.enabledIntranet().size
     SheetShell("内网", if (count > 0) "$count 个网页服务" else "直接访问网页服务") {
         SheetCard {
+            SheetLink("refresh", "同步网页服务", enabled = !AppStore.intranetSync.running) {
+                AppStore.closeSheet()
+                AppStore.openIntranetSync()
+            }
+            SheetDivider()
             SheetLink("plus", "添加网页服务") {
                 AppStore.closeSheet()
                 AppStore.go(AppStore.SCREEN_ADD_INTRANET)
@@ -467,10 +474,61 @@ private fun IntranetHostMoreSheet() {
 }
 
 @Composable
+private fun SyncResultSheet() {
+    val c = dmColors()
+    val st = AppStore.intranetSync
+    val summary = if (st.finished && st.matched.isNotEmpty()) {
+        IntranetSyncLogic.syncSummary(st.matched.size, st.added, st.updated)
+    } else ""
+    SheetShell("同步结果", summary) {
+        DmCard {
+            Column(Modifier.fillMaxWidth()) {
+                if (st.matched.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(14.dp)) {
+                        DmText(
+                            IntranetSyncLogic.syncResultEmptyText(st),
+                            c.text3, 14.sp
+                        )
+                    }
+                }
+                st.matched.forEachIndexed { i, m ->
+                    if (i > 0) SheetDivider()
+                    val names = IntranetSyncLogic.intranetNamesForHost(m.hostId, AppStore.intranet, AppStore.tunnels)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DmIcon("server", c.text2, size = 20.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            DmText(
+                                m.hostName.trim().ifEmpty { "未知主机" },
+                                c.text, 15.sp, weight = FontWeight.Medium, maxLines = 1
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            DmText(
+                                IntranetSyncLogic.matchSubtitle(m.ip, names),
+                                c.text3, 12.5.sp, maxLines = 2
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton("完成", { AppStore.closeSheet() }, Modifier.weight(1f), secondary = true)
+            PrimaryButton("重新同步", { AppStore.openIntranetSync() }, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
 private fun IntranetMoreSheet() {
     val s = AppStore.intranet(AppStore.currentIntranetId)
     if (s == null) { AppStore.closeSheet(); return }
-    SheetShell(IntranetLogic.urlOf(s)) {
+    val name = IntranetSyncLogic.intranetDisplayName(s, AppStore.tunnels)
+    SheetShell(name, IntranetLogic.urlOf(s)) {
         SheetCard {
             SheetLink("trash", "删除", danger = true) { AppStore.openSheet("delintranet") }
         }
@@ -482,8 +540,8 @@ private fun IntranetMoreSheet() {
 private fun DeleteIntranetSheet() {
     val s = AppStore.intranet(AppStore.currentIntranetId)
     if (s == null) { AppStore.closeSheet(); return }
-    val url = IntranetLogic.urlOf(s)
-    SheetShell("删除内网网页？", "将删除 " + url + " 的内网网页，且无法恢复") {
+    val name = IntranetSyncLogic.intranetDisplayName(s, AppStore.tunnels)
+    SheetShell("删除内网网页？", "将删除「" + name + "」（" + IntranetLogic.urlOf(s) + "）的内网网页，且无法恢复") {
         SheetButtons("删除", {
             val id = s.id
             AppStore.closeSheet()

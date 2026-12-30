@@ -6,8 +6,8 @@ ROOT="$(pwd)"
 APP="build/DarkMatter.app"
 bash scripts/build_app.sh release
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
-if [ "$VERSION" != "1.2.1" ]; then
-  echo "ERROR: Info.plist 版本为 $VERSION，期望 1.2.1" >&2
+if [ "$VERSION" != "1.2.2" ]; then
+  echo "ERROR: Info.plist 版本为 $VERSION，期望 1.2.2" >&2
   exit 1
 fi
 
@@ -74,7 +74,7 @@ if [ "$DMG_OK" != "1" ]; then
 fi
 hdiutil verify "$DMG" >/dev/null
 
-# 验证 zip：可解压、可执行文件存在、版本号 1.2.1、架构一致
+# 验证 zip：可解压、可执行文件存在、版本号 1.2.2、架构一致
 ditto -x -k "$ZIP" "$VERIFY"
 if [ ! -x "$VERIFY/DarkMatter.app/Contents/MacOS/DarkMatter" ]; then
   echo "ERROR: zip 解压后缺少 DarkMatter.app/Contents/MacOS/DarkMatter" >&2

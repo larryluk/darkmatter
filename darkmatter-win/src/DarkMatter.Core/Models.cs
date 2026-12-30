@@ -104,6 +104,12 @@ namespace DarkMatter.Core
         public int Port { get; set; }
         public string Scheme { get; set; } = "http";
         public string Title { get; set; } = "";
+        /// <summary>User-entered service name only; never overwritten with a probed page title.</summary>
+        public string Name { get; set; } = "";
+        /// <summary>Saved host id the service was synced from (empty for manually added services).</summary>
+        public string SourceHostId { get; set; } = "";
+        /// <summary>Saved tunnel id the service was synced from (empty for manually added services).</summary>
+        public string SourceTunnelId { get; set; } = "";
     }
 
     public class PersistedState
@@ -124,6 +130,12 @@ namespace DarkMatter.Core
             foreach (var item in Intranet)
             {
                 if (item == null) continue;
+                if (item.Host == null) item.Host = "";
+                if (item.Scheme == null) item.Scheme = "http";
+                if (item.Title == null) item.Title = "";
+                if (item.Name == null) item.Name = "";
+                if (item.SourceHostId == null) item.SourceHostId = "";
+                if (item.SourceTunnelId == null) item.SourceTunnelId = "";
                 if (item.Scheme != "https" && item.Scheme != "http") item.Scheme = "http";
             }
             Intranet.RemoveAll(delegate(IntranetService x) { return x == null; });

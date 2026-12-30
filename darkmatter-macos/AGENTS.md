@@ -23,14 +23,15 @@ bash scripts/package_release.sh     # 发布产物：build/DarkMatter-<version>-
 open build/DarkMatter.app
 ```
 - 改 `Sources/DarkMatter/Resources/ui` 后必须重新运行 `build_app.sh`（脚本把 `ui/` 拷进 `build/DarkMatter.app/Contents/Resources/ui/`）；不要直接改 `build/` 里的副本，以 `Sources/` 为准。
-- 版本号 1.2.1 重复写在 `scripts/build_app.sh` 的 Info.plist（`CFBundleShortVersionString` 与 `NSHumanReadableCopyright`，`CFBundleVersion` 为 121）、`Sources/DarkMatterKit/AppCore.swift` 的 `version`、`Sources/DarkMatterKit/Models.swift` 的 Meta 兜底版本、`Sources/DarkMatter/Resources/ui/app.js` 的 `APP_VERSION`、`Tests/TestRunner/TestRunner.swift` 的断言；升级时同步。
+- 版本号 1.2.2 重复写在 `scripts/build_app.sh` 的 Info.plist（`CFBundleShortVersionString` 与 `NSHumanReadableCopyright`，`CFBundleVersion` 为 122）、`Sources/DarkMatterKit/AppCore.swift` 的 `version`、`Sources/DarkMatterKit/Models.swift` 的 Meta 兜底版本、`Sources/DarkMatter/Resources/ui/app.js` 的 `APP_VERSION`、`Tests/TestRunner/TestRunner.swift` 的断言；升级时同步。
 
 ## 测试与验证
 - 快速非 live 测试：`DM_SKIP_LIVE=1 swift run DarkMatterTestRunner`（当前 208 项 checks；退出码由 failures 决定，输出 `RESULT passes=... failures=...`）。受限沙箱下 `swift build` / `swift run` 需加 `--disable-sandbox`（或直接运行 `.build/release/DarkMatterTestRunner`）。
 - 完整本地 live 单元/集成：先 `bash scripts/setup_testenv.sh`（向 `Tests/fixtures` npm 安装 `ssh2`，启动 127.0.0.1:2222 SSH 与 18080/13300 测试服务，并生成 `/tmp/dmtest/hostkey_a|b`），再 `swift run DarkMatterTestRunner`。模拟 SSH 默认用户 `tester` / 密码 `secret`，`keyuser` 接受任意公钥。
 - 真实 App E2E：先构建 App 并运行 `setup_testenv.sh`，再 `bash scripts/run_e2e.sh [注入脚本] [结果 JSON]`（默认注入 `scripts/e2e_main.js`）。注意该脚本会 `pkill` 正在运行的 DarkMatter 并删除 `~/Library/Application Support/DarkMatter`，会破坏本机已有应用数据。
 - E2E 注入：仅设置 `DM_E2E_SCRIPT`（脚本内容注入 WKWebView）、`DM_E2E_OUT`（结果 JSON，`.log` 为追加行日志）、`DM_E2E_QUIT=1` 时生效；`DM_STATE_DIR` / `DM_SSH_DIR` 可隔离状态与 `~/.ssh`。测试脚本运行在页面上下文，使用全局 `S` / `UI` / `currentEntry()`，调用 `send('e2eLog'|'e2eDone', ...)` 上报；结果写入 `{"ok":bool,"summary":...}`。E2E 使用真实 Keychain（service `com.darkmatter.macos`），清理状态目录不会清理 Keychain。
-- 其他脚本：`scripts/run_hostkey_e2e.sh` 切换 `/tmp/dmtest/hostkey_a/b` 验证首次信任/指纹变更/取消/替换；`scripts/run_restore_e2e.sh` 依赖前一次真实主机配置状态（1 主机/3 隧道/密钥 `test-key`），不要当独立测试直接跑；`scripts/run_realhost_e2e.sh` 读取环境变量 `DM_REALHOST_PEM`（默认 `~/.ssh/dm-test-key.pem`）与 `DM_REALHOST_HOST`，需要自备真实测试主机，通常不可离线复现。`docs/QA-EXECUTION-REPORT-macOS.md` 由 `scripts/make_qa_report.py` 依据 `docs/qa/` 生成，记录人工/未自动化项。
+- 其他脚本：`scripts/run_hostkey_e2e.sh` 切换 `/tmp/dmtest/hostkey_a/b` 验证首次信任/指纹变更/取消/替换；`scripts/run_restore_e2e.sh` 依赖前一次真实主机配置状态（1 主机/3 隧道/密钥 `test-key`），不要当独立测试直接跑；`scripts/run_realhost_e2e.sh` 读取环境变量 `DM_REALHOST_PEM`（默认 `~/.ssh/dm-test-key.pem`）与 `DM_REALHOST_HOST`，需要自备真实测试主机，通常不可离线复现。`docs/QA-EXECUTION-REPORT-macOS.md` 由 `scripts/make_qa_report.py` 依据 `docs/qa/` 生成（当前 `docs/qa/` 共 141 条用例），记录人工/未自动化项。
+- 已知过时：`docs/qa/01-HOST-TEST-CASES.md` 等仍沿用旧版「连接主机 / 正在连接 / 连接失败页」流程（当前保存主机后不自动连接，连接由启动隧道建立），文首有过时提示，执行前需改写；`scripts/e2e_main.js`、`e2e_more.js`、`e2e_mock_a.js`、`e2e_mock_b.js`、`e2e_realhost.template.js` 仍等待已不存在的 `UI.connect` / `UI.hostKey.purpose === 'connect'`，`docs/QA-EXECUTION-REPORT-macOS.md` 中相关 E2E「通过」仅为旧版记录，需重写脚本并在当前版本重跑。
 
 ## 不变量与易错点
 - 凭据只保存于 Keychain（service `com.darkmatter.macos`，账号 `host.<id>` / `key.<id>`）；`state.json`（`~/Library/Application Support/DarkMatter/state.json`，备份 `.bak`）绝不能包含密码或私钥。单元测试用 `MemorySecretStore` 注入，避免污染真实 Keychain。

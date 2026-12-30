@@ -120,6 +120,7 @@ add_library(ssh_core SHARED
     ssh_napi_probe.cpp
     ssh_napi_forward.cpp
     ssh_napi_key.cpp
+    ssh_napi_scan.cpp
 )
 
 target_include_directories(ssh_core PRIVATE

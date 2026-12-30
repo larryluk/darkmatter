@@ -52,7 +52,13 @@ data class IntranetService(
     val host: String,
     val port: Int,
     val scheme: String = "http",
-    val title: String = ""
+    val title: String = "",
+    /** 用户填写的服务名（只保存用户输入，绝不写入网页标题）。 */
+    val name: String = "",
+    /** 同步来源的已保存主机 id。 */
+    val sourceHostId: String = "",
+    /** 同步来源的隧道 id。 */
+    val sourceTunnelId: String = ""
 )
 
 const val INTRANET_HOST_ID = "__intranet__"

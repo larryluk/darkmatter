@@ -1,12 +1,14 @@
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { promptAction } from '@kit.ArkUI';
-import { Host, Tunnel, KeyInfo, Settings, PersistedState, HostKeyPrompt, IntranetService, IntranetAddResult, HB_SECONDS, HB_OPTIONS, newId, isValidRemoteHost, INTRANET_HOST_ID, INTRANET_TAB_PREFIX } from '../model/Types';
+import { Host, Tunnel, KeyInfo, Settings, PersistedState, HostKeyPrompt, IntranetService, IntranetAddResult, IntranetSyncMatch, HB_SECONDS, HB_OPTIONS, newId, isValidRemoteHost, INTRANET_HOST_ID, INTRANET_TAB_PREFIX } from '../model/Types';
 import { Theme } from '../services/Theme';
 import { SecretStore } from '../services/SecretStore';
 import { WebTabs } from '../services/WebTabs';
 import { SystemBar } from '../services/SystemBar';
 import { IntranetProbe, ProbeOutcome } from '../services/IntranetProbe';
+import { IntranetScan, DiscoveredHostKey } from '../services/IntranetScan';
+import { intranetSyncBannerText, INTRANET_SYNC_MSG_NO_TRUSTED_HOSTS, INTRANET_SYNC_MSG_NO_SUBNETS, INTRANET_SYNC_MSG_SCANNING, INTRANET_SYNC_MSG_FAILED } from './IntranetSyncLogic';
 
 export class AppStore {
   static hosts: Host[] = [];
@@ -53,6 +55,18 @@ export class AppStore {
   static webCanBack: boolean = false;
   static webCanFwd: boolean = false;
   static webNavReq: string = '';
+  // 内网「同步网页服务」运行状态（不持久化）。
+  static intranetSyncState: string = 'idle'; // 'idle' | 'running' | 'done' | 'error'
+  static intranetSyncError: string = '';
+  static intranetSyncMatches: IntranetSyncMatch[] = [];
+  static intranetSyncAdded: number = 0;
+  static intranetSyncUpdated: number = 0;
+  static intranetSyncScanned: number = 0;
+  static intranetSyncTotal: number = 0;
+  static intranetSyncRunning: boolean = false;
+  // 首页横幅文本：扫描中（正在扫描内网网段，请稍候…，不可关闭）/ 完成文案 / 错误提示（可点击“好的”清除）。
+  static intranetSyncBanner: string = '';
+  static intranetSyncDiscovered: number = 0;
 
   static init(ctx: common.UIAbilityContext): void {
     AppStore.appCtx = ctx;
@@ -425,7 +439,13 @@ export class AppStore {
       }
       const scheme = it.scheme === 'https' ? 'https' : 'http';
       const title = typeof it.title === 'string' ? it.title : '';
-      out.push({ id: it.id, host: it.host.trim(), port: port, scheme: scheme, title: title });
+      const name = typeof it.name === 'string' ? it.name : '';
+      const sourceHostId = typeof it.sourceHostId === 'string' ? it.sourceHostId : '';
+      const sourceTunnelId = typeof it.sourceTunnelId === 'string' ? it.sourceTunnelId : '';
+      out.push({
+        id: it.id, host: it.host.trim(), port: port, scheme: scheme, title: title,
+        name: name, sourceHostId: sourceHostId, sourceTunnelId: sourceTunnelId
+      });
     }
     return out;
   }
@@ -506,7 +526,66 @@ export class AppStore {
     return null;
   }
 
-  static addIntranet(host: string, port: number): Promise<IntranetAddResult> {
+  // Unified display-name rules. Never falls back to writing page titles into name.
+  static intranetDisplayName(s: IntranetService): string {
+    const own = (s.name ?? '').trim();
+    if (own.length > 0) {
+      return own;
+    }
+    const sourceTunnelId = s.sourceTunnelId ?? '';
+    if (sourceTunnelId.length > 0) {
+      const t = AppStore.tunnel(sourceTunnelId);
+      if (t !== null) {
+        const tn = (t.name ?? '').trim();
+        if (tn.length > 0) {
+          return tn;
+        }
+      }
+    }
+    const title = (s.title ?? '').trim();
+    if (title.length > 0) {
+      return title;
+    }
+    return s.host + ':' + s.port;
+  }
+
+  // 某台主机来源的全部内网服务展示名（按 intranet 列表顺序、去重）。
+  // 等价 macOS servicesByHost / Windows IntranetNamesForHostLocked / Android intranetNamesForHost。
+  static intranetNamesForHost(hostId: string): string[] {
+    const names: string[] = [];
+    if (hostId.length === 0) {
+      return names;
+    }
+    for (let i = 0; i < AppStore.intranet.length; i++) {
+      const s = AppStore.intranet[i];
+      if ((s.sourceHostId ?? '') !== hostId) {
+        continue;
+      }
+      const n = AppStore.intranetDisplayName(s).trim();
+      if (n.length > 0 && names.indexOf(n) < 0) {
+        names.push(n);
+      }
+    }
+    return names;
+  }
+
+  // Returns '' when neither a user name nor a probed web title exists; callers
+  // then keep their existing default display (e.g. 127.0.0.1:<lp>).
+  static tunnelDisplayName(t: Tunnel): string {
+    const own = (t.name ?? '').trim();
+    if (own.length > 0) {
+      return own;
+    }
+    if (t.web !== null) {
+      const wt = (t.web.title ?? '').trim();
+      if (wt.length > 0) {
+        return wt;
+      }
+    }
+    return '';
+  }
+
+  static addIntranet(host: string, port: number, name: string = ''): Promise<IntranetAddResult> {
     const h = host.trim();
     const p = Number(port);
     if (h.length === 0) {
@@ -536,7 +615,10 @@ export class AppStore {
           host: h,
           port: p,
           scheme: outcome.scheme === 'https' ? 'https' : 'http',
-          title: outcome.title
+          title: outcome.title,
+          name: name.trim(),
+          sourceHostId: '',
+          sourceTunnelId: ''
         };
         AppStore.intranet.push(item);
         AppStore.save();
@@ -550,6 +632,289 @@ export class AppStore {
 
   private static intranetFail(error: string): IntranetAddResult {
     return { ok: false, error: error, id: '' };
+  }
+
+  static openIntranetSync(): void {
+    if (AppStore.intranetSyncRunning) {
+      return;
+    }
+    AppStore.sheet = '';
+    AppStore.intranetSyncBanner = '';
+    AppStore.bump();
+    AppStore.toast('正在扫描内网网段…');
+    AppStore.syncIntranetWebServices();
+  }
+
+  static dismissIntranetSyncBanner(): void {
+    if (AppStore.intranetSyncBanner.length > 0) {
+      AppStore.intranetSyncBanner = '';
+      AppStore.bump();
+    }
+  }
+
+  private static normalizeFp(fp: string): string {
+    let s = (fp ?? '').trim();
+    if (s.toLowerCase().indexOf('sha256:') === 0) {
+      s = s.substring(7);
+    }
+    while (s.length > 0 && s.charAt(s.length - 1) === '=') {
+      s = s.substring(0, s.length - 1);
+    }
+    return s;
+  }
+
+  private static ipValue(ip: string): number {
+    const parts = ip.split('.');
+    if (parts.length !== 4) {
+      return 0;
+    }
+    let v = 0;
+    for (let i = 0; i < 4; i++) {
+      const n = Number(parts[i]);
+      if (!Number.isInteger(n) || n < 0 || n > 255) {
+        return 0;
+      }
+      v = v * 256 + n;
+    }
+    return v;
+  }
+
+  private static intranetSyncFail(message: string): void {
+    AppStore.intranetSyncState = 'error';
+    AppStore.intranetSyncError = message;
+    AppStore.intranetSyncBanner = message;
+    AppStore.bump();
+  }
+
+  // 内网「同步网页服务」：扫描本机 /24 网段，按主机密钥指纹匹配已保存主机，
+  // 再按这些主机的隧道直连探测并 upsert 内网网页服务。绝不删除未扫到的条目。
+  static async syncIntranetWebServices(): Promise<void> {
+    if (AppStore.intranetSyncRunning) {
+      return;
+    }
+    AppStore.intranetSyncRunning = true;
+    AppStore.intranetSyncState = 'running';
+    AppStore.intranetSyncError = '';
+    AppStore.intranetSyncMatches = [];
+    AppStore.intranetSyncAdded = 0;
+    AppStore.intranetSyncUpdated = 0;
+    AppStore.intranetSyncScanned = 0;
+    AppStore.intranetSyncTotal = 0;
+    AppStore.intranetSyncDiscovered = 0;
+    AppStore.intranetSyncBanner = INTRANET_SYNC_MSG_SCANNING;
+    AppStore.bump();
+    try {
+      const trusted: Host[] = [];
+      for (let i = 0; i < AppStore.hosts.length; i++) {
+        const h = AppStore.hosts[i];
+        if ((h.hostKey ?? '').trim().length > 0) {
+          trusted.push(h);
+        }
+      }
+      if (trusted.length === 0) {
+        AppStore.intranetSyncFail(INTRANET_SYNC_MSG_NO_TRUSTED_HOSTS);
+        return;
+      }
+      // Always probe the standard SSH port too: saved hosts may be reached via
+      // external port forwarding while their LAN sshd listens on 22.
+      const ports: number[] = [22];
+      for (let i = 0; i < trusted.length && ports.length < 16; i++) {
+        const p = Number(trusted[i].port);
+        if (Number.isInteger(p) && p >= 1 && p <= 65535 && ports.indexOf(p) < 0) {
+          ports.push(p);
+        }
+      }
+      const subnets = IntranetScan.localSubnets();
+      if (subnets.length === 0) {
+        AppStore.intranetSyncFail(INTRANET_SYNC_MSG_NO_SUBNETS);
+        return;
+      }
+      const found = await IntranetScan.probeAll(subnets, ports, (done: number, total: number) => {
+        AppStore.intranetSyncScanned = done;
+        AppStore.intranetSyncTotal = total;
+        AppStore.bump();
+      });
+      const uniq: DiscoveredHostKey[] = [];
+      for (let i = 0; i < found.length; i++) {
+        const item = found[i];
+        let hit = -1;
+        for (let j = 0; j < uniq.length; j++) {
+          if (AppStore.normalizeFp(uniq[j].fp) === AppStore.normalizeFp(item.fp)) {
+            hit = j;
+            break;
+          }
+        }
+        if (hit < 0) {
+          uniq.push({ ip: item.ip, fp: item.fp });
+        } else if (AppStore.ipValue(item.ip) < AppStore.ipValue(uniq[hit].ip)) {
+          uniq[hit].ip = item.ip;
+        }
+      }
+      const matches: IntranetSyncMatch[] = [];
+      for (let i = 0; i < trusted.length; i++) {
+        const h = trusted[i];
+        const key = AppStore.normalizeFp(h.hostKey ?? '');
+        if (key.length === 0) {
+          continue;
+        }
+        let best = '';
+        for (let j = 0; j < uniq.length; j++) {
+          if (AppStore.normalizeFp(uniq[j].fp) === key) {
+            if (best.length === 0 || AppStore.ipValue(uniq[j].ip) < AppStore.ipValue(best)) {
+              best = uniq[j].ip;
+            }
+          }
+        }
+        if (best.length > 0) {
+          matches.push({ hostId: h.id, hostName: h.name, ip: best, services: [] });
+        }
+      }
+      if (matches.length === 0) {
+        AppStore.intranetSyncMatches = [];
+        AppStore.intranetSyncDiscovered = 0;
+        AppStore.intranetSyncBanner = intranetSyncBannerText(0, 0, 0, 0);
+        AppStore.intranetSyncState = 'done';
+        AppStore.bump();
+        return;
+      }
+      let added = 0;
+      let updated = 0;
+      let discovered = 0;
+      const dedupe: string[] = [];
+      for (let mi = 0; mi < matches.length; mi++) {
+        const match = matches[mi];
+        const h = AppStore.host(match.hostId);
+        if (h === null) {
+          continue;
+        }
+        const hAddr = (h.addr ?? '').toLowerCase();
+        for (let ti = 0; ti < AppStore.tunnels.length; ti++) {
+          const t = AppStore.tunnels[ti];
+          if (t.hostId !== h.id) {
+            continue;
+          }
+          const rhost = (t.rhost ?? '').trim();
+          const rl = rhost.toLowerCase();
+          let targetHost = rhost;
+          if (rhost.length === 0 || rl === '127.0.0.1' || rl === 'localhost' || rl === hAddr) {
+            targetHost = match.ip;
+          }
+          const targetPort = t.rp;
+          const dedupeKey = targetHost.toLowerCase() + ':' + targetPort;
+          if (dedupe.indexOf(dedupeKey) >= 0) {
+            continue;
+          }
+          dedupe.push(dedupeKey);
+          const outcome = await IntranetProbe.probe(targetHost, targetPort);
+          if (!outcome.ok) {
+            continue;
+          }
+          discovered++;
+          const probeTitle = (outcome.title ?? '').trim();
+          const webTitle = t.web !== null ? (t.web.title ?? '').trim() : '';
+          const titleToUse = probeTitle.length > 0 ? probeTitle : webTitle;
+          const scheme = outcome.scheme === 'https' ? 'https' : 'http';
+          let existing: IntranetService | null = null;
+          for (let ii = 0; ii < AppStore.intranet.length; ii++) {
+            if (AppStore.intranet[ii].sourceTunnelId === t.id) {
+              existing = AppStore.intranet[ii];
+              break;
+            }
+          }
+          if (existing !== null) {
+            let changed = false;
+            if (existing.host !== targetHost) {
+              existing.host = targetHost;
+              changed = true;
+            }
+            if (existing.port !== targetPort) {
+              existing.port = targetPort;
+              changed = true;
+            }
+            if (existing.scheme !== scheme) {
+              existing.scheme = scheme;
+              changed = true;
+            }
+            if (existing.title !== titleToUse) {
+              existing.title = titleToUse;
+              changed = true;
+            }
+            if ((existing.sourceHostId ?? '') !== h.id) {
+              existing.sourceHostId = h.id;
+              changed = true;
+            }
+            if (changed) {
+              updated++;
+              match.services.push(AppStore.intranetDisplayName(existing));
+            }
+            continue;
+          }
+          let adopt: IntranetService | null = null;
+          for (let ii = 0; ii < AppStore.intranet.length; ii++) {
+            const it = AppStore.intranet[ii];
+            if (it.host.toLowerCase() === targetHost.toLowerCase() && it.port === targetPort) {
+              adopt = it;
+              break;
+            }
+          }
+          if (adopt !== null) {
+            let changed = false;
+            if ((adopt.sourceHostId ?? '') !== h.id) {
+              adopt.sourceHostId = h.id;
+              changed = true;
+            }
+            if ((adopt.sourceTunnelId ?? '') !== t.id) {
+              adopt.sourceTunnelId = t.id;
+              changed = true;
+            }
+            if (adopt.scheme !== scheme) {
+              adopt.scheme = scheme;
+              changed = true;
+            }
+            if (adopt.title !== titleToUse) {
+              adopt.title = titleToUse;
+              changed = true;
+            }
+            if (changed) {
+              updated++;
+              match.services.push(AppStore.intranetDisplayName(adopt));
+            }
+          } else {
+            const item: IntranetService = {
+              id: newId('i'),
+              host: targetHost,
+              port: targetPort,
+              scheme: scheme,
+              title: titleToUse,
+              name: '',
+              sourceHostId: h.id,
+              sourceTunnelId: t.id
+            };
+            AppStore.intranet.push(item);
+            added++;
+            match.services.push(AppStore.intranetDisplayName(item));
+          }
+        }
+      }
+      // 结果面板列出该主机来源的全部内网服务（含未变化的），与 macOS / Windows / Android 一致。
+      for (let mi = 0; mi < matches.length; mi++) {
+        matches[mi].services = AppStore.intranetNamesForHost(matches[mi].hostId);
+      }
+      AppStore.intranetSyncMatches = matches;
+      AppStore.intranetSyncAdded = added;
+      AppStore.intranetSyncUpdated = updated;
+      AppStore.intranetSyncDiscovered = discovered;
+      AppStore.intranetSyncBanner = intranetSyncBannerText(matches.length, added, updated, discovered);
+      AppStore.intranetSyncState = 'done';
+      if (added > 0 || updated > 0) {
+        AppStore.save();
+      }
+      AppStore.bump();
+    } catch (e) {
+      AppStore.intranetSyncFail(INTRANET_SYNC_MSG_FAILED);
+    } finally {
+      AppStore.intranetSyncRunning = false;
+    }
   }
 
   static deleteIntranet(id: string): void {
@@ -964,28 +1329,22 @@ export class AppStore {
     if (AppStore.isIntranetTab(id)) {
       const sid = AppStore.intranetIdOfTab(id);
       const it = AppStore.intranetById(sid);
-      const live = WebTabs.title(id);
-      if (live.length > 0) {
-        return live;
-      }
       if (it === null) {
         return '内网网页';
       }
-      if (it.title.length > 0) {
-        return it.title;
-      }
-      return it.host + ':' + it.port;
+      return AppStore.intranetDisplayName(it);
     }
     const t = AppStore.tunnel(id);
     if (t === null) {
       return '网页服务';
     }
+    const display = AppStore.tunnelDisplayName(t);
+    if (display.length > 0) {
+      return display;
+    }
     const live = WebTabs.title(id);
     if (live.length > 0) {
       return live;
-    }
-    if (t.web !== null && t.web.title.length > 0) {
-      return t.web.title;
     }
     return '127.0.0.1:' + t.lp;
   }

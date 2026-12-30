@@ -55,7 +55,7 @@ object IntranetProbe {
     private const val HTTP_TIMEOUT_MS = 6000
     private const val HTTPS_TIMEOUT_MS = 8000
     private const val MAX_BYTES = 96 * 1024
-    private const val UA = "DarkMatter/1.2.1"
+    private const val UA = "DarkMatter/1.2.2"
 
     sealed class Result {
         data class Ok(val scheme: String, val title: String) : Result()

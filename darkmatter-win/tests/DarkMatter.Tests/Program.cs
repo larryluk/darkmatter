@@ -49,6 +49,7 @@ namespace DarkMatter.Tests
                 new Group { Name = "appcore-loadreset", Run = AppCoreTests.RunLoadResetAsync },
                 new Group { Name = "appcore-network", Run = AppCoreTests.RunNetworkChangeAsync },
                 new Group { Name = "appcore-intranet", Run = AppCoreTests.RunIntranetAsync },
+                new Group { Name = "appcore-intranet-sync", Run = IntranetSyncTests.RunAsync },
                 new Group { Name = "live-connect", Live = true, Run = AppCoreTests.RunConnectFlowsAsync },
                 new Group { Name = "live-tunnels", Live = true, Run = AppCoreTests.RunTunnelFlowsAsync },
                 new Group { Name = "live-lan", Live = true, Run = AppCoreTests.RunLanForwardAsync },

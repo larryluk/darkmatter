@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace DarkMatter.Core
 {
     public abstract class CoreEvent { }
@@ -52,5 +54,18 @@ namespace DarkMatter.Core
         public bool Ok { get; set; }
         public string Id { get; set; }
         public string Error { get; set; }
+    }
+
+    public sealed class IntranetSyncEvent : CoreEvent
+    {
+        /// <summary>False while the scan is running; true once the result is final.</summary>
+        public bool Done { get; set; }
+        public bool Ok { get; set; }
+        public string Error { get; set; }
+        public int Matched { get; set; }
+        public int Added { get; set; }
+        public int Updated { get; set; }
+        public int Discovered { get; set; }
+        public List<IntranetSyncMatch> Matches { get; set; } = new List<IntranetSyncMatch>();
     }
 }

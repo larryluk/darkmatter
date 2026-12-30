@@ -7,6 +7,7 @@ export struct AddIntranetPage {
   @StorageLink('appVersion') version: number = 0;
   @State host: string = '';
   @State port: string = '';
+  @State name: string = '';
   @State hostErr: string = '';
   @State portErr: string = '';
   @State err: string = '';
@@ -37,6 +38,7 @@ export struct AddIntranetPage {
     const host = this.host.trim();
     const portText = this.port.trim();
     const port = Number(portText);
+    const name = this.name.trim();
     this.hostErr = '';
     this.portErr = '';
     this.err = '';
@@ -64,7 +66,7 @@ export struct AddIntranetPage {
       return;
     }
     this.busy = true;
-    AppStore.addIntranet(host, port).then((res: IntranetAddResult) => {
+    AppStore.addIntranet(host, port, name).then((res: IntranetAddResult) => {
       if (!this.alive) {
         return;
       }
@@ -135,6 +137,20 @@ export struct AddIntranetPage {
             if (this.portErr.length > 0) {
               this.portErr = '';
             }
+            if (this.err.length > 0) {
+              this.err = '';
+            }
+          }
+        })
+        InputRow({
+          label: '服务名',
+          value: this.name,
+          placeholder: '选填，留空时显示网页标题',
+          labelWidth: 104,
+          topBorder: true,
+          inputId: 'ai_name',
+          onValue: (v: string) => {
+            this.name = v;
             if (this.err.length > 0) {
               this.err = '';
             }

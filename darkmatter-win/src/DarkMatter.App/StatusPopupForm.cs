@@ -535,7 +535,8 @@ namespace DarkMatter.App
             var infoX = S(18);
             var infoW = Math.Max(S(40), btnX - S(10) - infoX);
 
-            var title = MakeLabel(hostName, _fRowTitle, _pal.Text);
+            var displayName = DMDisplayNames.TunnelDisplayName(t);
+            var title = MakeLabel(string.IsNullOrEmpty(displayName) ? hostName : displayName, _fRowTitle, _pal.Text);
             title.SetBounds(infoX, S(6), infoW, S(18));
             row.Controls.Add(title);
 

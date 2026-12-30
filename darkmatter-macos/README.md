@@ -37,21 +37,21 @@
 
 ```bash
 bash scripts/build_app.sh release     # 产物：build/DarkMatter.app（Intel x86_64）
-bash scripts/build_dmg.sh             # Intel x86_64 DMG：build/DarkMatter-1.2.1.dmg
-bash scripts/build_arm64.sh           # Apple Silicon (arm64) DMG：build/DarkMatter-1.2.1-arm64.dmg
-bash scripts/build_universal.sh       # 通用（x86_64 + arm64）DMG：build/DarkMatter-1.2.1-universal.dmg
-bash scripts/package_release.sh       # 发布包：build/DarkMatter-1.2.1-macos.zip（应用内更新用，universal）+ build/DarkMatter-1.2.1-universal.dmg
+bash scripts/build_dmg.sh             # Intel x86_64 DMG：build/DarkMatter-1.2.2.dmg
+bash scripts/build_arm64.sh           # Apple Silicon (arm64) DMG：build/DarkMatter-1.2.2-arm64.dmg
+bash scripts/build_universal.sh       # 通用（x86_64 + arm64）DMG：build/DarkMatter-1.2.2-universal.dmg
+bash scripts/package_release.sh       # 发布包：build/DarkMatter-1.2.2-macos.zip（应用内更新用，universal）+ build/DarkMatter-1.2.2-universal.dmg
 open build/DarkMatter.app
 ```
 
-安装：使用通用版 `DarkMatter-1.2.1-universal.dmg`（x86_64 + arm64），双击后把 DarkMatter.app 拖入 Applications（DMG 内含 Applications 快捷方式）。
+安装：使用通用版 `DarkMatter-1.2.2-universal.dmg`（x86_64 + arm64），双击后把 DarkMatter.app 拖入 Applications（DMG 内含 Applications 快捷方式）。
 - 应用图标：`Sources/DarkMatter/Resources/AppIcon.png`（构建时用 `sips` + `iconutil` 生成 `AppIcon.icns`）；界面侧栏/空状态复用 `Resources/ui/logo.png`。
 - 仅调试构建：`bash scripts/build_app.sh debug`。
 
 ### 数据与运行时文件
 
 - 配置与状态：`~/Library/Application Support/DarkMatter/state.json`（附 `state.json.bak`）
-- 更新状态：`~/Library/Application Support/DarkMatter/update-state.json`（`lastCheckAt` / `readyVersion` / `readyFile` / `notes`），已下载的更新包位于同目录 `updates/`
+- 更新状态：`~/Library/Application Support/DarkMatter/update-state.json`（`lastCheckAt` / `readyVersion` / `readyFile` / `notes` / `readySha256` / `readySize`），已下载的更新包位于同目录 `updates/`
 - 凭据：登录钥匙串，服务名 `com.darkmatter.macos`
 - 运行时：`/tmp/dm-<uid>-<hostId>.sock`（ControlMaster）、`/tmp/dm-<uid>-known_hosts`（按已信任主机重建）、`/tmp/dm-agent-<uid>-app.sock`（ssh-agent）
 - 应用启动会清理上次异常退出残留的 `ssh -M -N -T -S /tmp/dm-<uid>-` 进程与套接字；正常退出或 SIGTERM 会关闭全部控制连接。
@@ -61,18 +61,20 @@ open build/DarkMatter.app
 ```
 Package.swift                       SwiftPM：DarkMatter（App）+ DarkMatterKit（核心）+ DarkMatterTestRunner
 Sources/DarkMatterKit/              Models / Validation / StateStore / SecretStore / ProcessRunner / NetUtil
-                                    SSHAgent / SSHService(+Forward) / KeyTools / ProbeService / AppCore / TunnelEngine / UpdateManager
+                                    SSHAgent / SSHService(+Forward) / KeyTools / ProbeService / AppCore / TunnelEngine
+                                    TunnelAdd / Intranet / SSHPaste / AppCleanup / UpdateManager
 Sources/DarkMatter/                 AppDelegate（窗口、WebView、桥接、面板、网络监听）、StatusBarController / StatusPopoverViewController（菜单栏后台）、main.swift
 Sources/DarkMatter/Resources/       AppIcon.png；ui/index.html、app.css、app.js、logo.png
 Tests/TestRunner/TestRunner.swift   无 XCTest 依赖的测试入口（单元 + 本地 SSH 集成）
 Tests/fixtures/                     Node 模拟 SSH 服务器（ssh2）、网页/TCP 测试服务
 scripts/                            build_app.sh、package_release.sh、run_e2e.sh、run_realhost_e2e.sh、run_restore_e2e.sh、
-                                    run_hostkey_e2e.sh、setup_remote_test.sh、cleanup_remote_test.sh、build_dmg.sh、build_arm64.sh、build_universal.sh、e2e_*.js 等
+                                    run_hostkey_e2e.sh、setup_testenv.sh、setup_remote_test.sh、cleanup_remote_test.sh、make_qa_report.py、
+                                    make_realhost_e2e.py、build_dmg.sh、build_arm64.sh、build_universal.sh、e2e_*.js 等
 dev/                                UI Mock 浏览器预览（preview.html + mock.js），不随 App 发布
 docs/                               DESIGN.md、产品说明书、qa/ 测试用例；QA-EXECUTION-REPORT-macOS.md 为本机执行报告
 build/DarkMatter.app                构建产物
-build/DarkMatter-1.2.1-macos.zip     应用内更新包（zip 根含 DarkMatter.app，universal）
-build/DarkMatter-1.2.1-universal.dmg 通用 DMG（x86_64 + arm64，手动安装）
+build/DarkMatter-1.2.2-macos.zip     应用内更新包（zip 根含 DarkMatter.app，universal）
+build/DarkMatter-1.2.2-universal.dmg 通用 DMG（x86_64 + arm64，手动安装）
 ```
 
 ## 测试
@@ -97,11 +99,13 @@ swift run DarkMatterTestRunner
 
 | 脚本 | 覆盖 | 结果 |
 | --- | --- | --- |
-| `bash scripts/run_e2e.sh` | 首次空状态 → 添加密码主机 → 指纹确认 → 创建映射 → 启动并探测网页服务 → 首页卡片 | 通过 |
-| `bash scripts/run_realhost_e2e.sh` | 导入真实私钥 → 连接自备测试主机（密钥认证）→ 创建 Redis/MySQL/Web 三条隧道 → 服务识别 → 首页统计 | 可选（需自备主机，见 §3） |
-| `bash scripts/run_restore_e2e.sh` | 关闭后重启：主机/密钥/映射保留、隧道回到已停止、恢复提示、恢复后全部重连并重新识别 | 通过 |
-| `bash scripts/run_hostkey_e2e.sh` | 首次信任；更换主机密钥后：指纹变更提示（已信任/当前指纹、中间人提示）、取消不建连不改信任、替换信任后连接成功 | 通过 |
-| `bash scripts/run_e2e.sh scripts/e2e_more.js /tmp/dmtest/e2e_more_result.json` | 错误密码/重试/修改信息、重复主机、映射校验与冲突、端口占用、筛选、批量启停、快捷启停、详情与心跳、密钥创建/复制/删除、设置项继承、清除凭据、编辑与删除主机 | 通过 |
+| `bash scripts/run_e2e.sh` | 首次空状态 → 添加密码主机 → 指纹确认 → 创建映射 → 启动并探测网页服务 → 首页卡片 | 过时，待重跑 |
+| `bash scripts/run_realhost_e2e.sh` | 导入真实私钥 → 连接自备测试主机（密钥认证）→ 创建 Redis/MySQL/Web 三条隧道 → 服务识别 → 首页统计 | 可选（需自备主机，见 §3）；脚本过时，待重跑 |
+| `bash scripts/run_restore_e2e.sh` | 关闭后重启：主机/密钥/映射保留、隧道回到已停止、恢复提示、恢复后全部重连并重新识别 | 通过（历史记录，待复验） |
+| `bash scripts/run_hostkey_e2e.sh` | 首次信任；更换主机密钥后：指纹变更提示（已信任/当前指纹、中间人提示）、取消不建连不改信任、替换信任后连接成功 | 过时，待重跑 |
+| `bash scripts/run_e2e.sh scripts/e2e_more.js /tmp/dmtest/e2e_more_result.json` | 错误密码/重试/修改信息、重复主机、映射校验与冲突、端口占用、筛选、批量启停、快捷启停、详情与心跳、密钥创建/复制/删除、设置项继承、清除凭据、编辑与删除主机 | 过时，待重跑 |
+
+> 说明：上表 E2E 结果为此前版本界面下的历史记录。`scripts/e2e_main.js`、`e2e_more.js`、`e2e_mock_a.js`、`e2e_mock_b.js`、`e2e_realhost.template.js` 仍等待当前 `app.js` 已不存在的 `UI.connect` / `UI.hostKey.purpose === 'connect'`（当前主机保存后不自动连接，连接在启动隧道时建立），相关脚本已过时，需按现行界面重写并重跑；`run_restore_e2e.sh` 不依赖该连接流程，但需在当前版本复验。
 
 ### 3. 真实测试主机与测试服务（可选，自备测试主机）
 
@@ -133,14 +137,15 @@ curl http://127.0.0.1:18082/                                          # 暗物�
 
 ### 4. 测试报告
 
-- 自动化结果、127 条用例对照与平台差异说明见 `docs/QA-EXECUTION-REPORT-macOS.md`。
+- 自动化结果、141 条用例对照与平台差异说明见 `docs/QA-EXECUTION-REPORT-macOS.md`。
+- 注意：`docs/qa/` 中部分用例（如 01-HOST 的旧版「连接主机 / 正在连接 / 连接失败」流程、03-WEB 的内置 WebView 工作区）已过时，文首有提示；执行前以当前实现与报告第 2 节说明为准。
 - 未自动化的验收项（需人工或外部条件）：真机断网/网络切换、30 分钟稳定性、Host 上实施“远程服务关闭/不可达”的场景、系统保存面板（导出私钥）交互、辅助功能读屏、多设备局域网访问等，详见报告。
 
 ## 已知限制
 
 - 不内置网页工作区/多标签（按用户要求改为系统浏览器）；原 TC-WEB 中依赖应用内 WebView 的用例在 macOS 版按「系统浏览器打开」适配，不再适用/需改写。
 - 密码认证依赖 `SSH_ASKPASS` 环境变量传参（仅子进程可见），不落盘；`ssh-keyscan` 取主机指纹与最终连接之间有极短的 TOCTOU 窗口，连接时仍由 `StrictHostKeyChecking=yes` 与 `known_hosts` 兜底。
-- 应用内创建与导入仅支持 RSA 私钥；`~/.ssh` 默认密钥读取额外支持 ED25519 / ECDSA（需私钥未加密且权限为 600/400，否则跳过）。
+- 应用内创建与导入仅支持 RSA 私钥；`~/.ssh` 默认密钥读取额外支持 ED25519 / ECDSA（需私钥未加密且权限不得对 group/other 开放，如 600/400，否则跳过）。
 - `~/.ssh` 默认密钥不会在运行中实时监听文件变化，只在应用启动和每次重新激活时刷新。
 - 无沙盒/公证签名（本地开发构建，ad-hoc 签名）；重建应用后首次读取旧 Keychain 条目可能触发系统钥匙串授权提示。
 - 不提供开机自启（登录项）；关闭主窗口后应用驻留菜单栏，需通过菜单栏图标打开主窗口或退出应用，退出后隧道不会继续运行。

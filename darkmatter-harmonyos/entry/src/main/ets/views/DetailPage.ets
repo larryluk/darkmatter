@@ -24,6 +24,10 @@ export struct DetailPage {
     return this.tunnel() ?? EMPTY_TUNNEL;
   }
 
+  private displayName(): string {
+    return AppStore.tunnelDisplayName(this.cur());
+  }
+
   private host(): Host | null {
     if (this.version < 0 || this.tickVer < 0) {
       return null;
@@ -235,8 +239,8 @@ export struct DetailPage {
 
   @Builder
   HeroBody() {
-    if (this.cur().name.length > 0) {
-      Text(this.cur().name)
+    if (this.displayName().length > 0) {
+      Text(this.displayName())
         .fontSize(17)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text'))
@@ -588,7 +592,7 @@ export struct DetailPage {
                 if (this.canOpenWeb(this.tunnel()!)) {
                   Row({ space: 8 }) {
                     Icon({ name: 'globe', px: 19, color: 'white' })
-                    Text('在应用内打开 ' + (this.tunnel()!.web !== null ? this.tunnel()!.web!.title : ''))
+                    Text('在应用内打开 ' + (this.displayName().length > 0 ? this.displayName() : '网页服务'))
                       .fontSize(16)
                       .fontWeight(FontWeight.Medium)
                       .fontColor('#FFFFFF')

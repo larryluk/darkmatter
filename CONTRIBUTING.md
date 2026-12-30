@@ -11,7 +11,7 @@
 
 - 本仓库是四个平台原生客户端的集合（HarmonyOS / macOS / Android / Windows），各平台独立构建、行为可能有差异。
 - 先读根目录的 [`AGENTS.md`](AGENTS.md) 与对应平台的 `README.md` / `AGENTS.md`。
-- 产品行为以 [`docs/暗物质产品功能说明书.md`](docs/暗物质产品功能说明书.md) 与各平台 `docs/qa/` 用例为准。
+- 产品行为以 [`docs/暗物质产品功能说明书.md`](docs/暗物质产品功能说明书.md) 与各平台 QA 用例（`docs/qa/` 或 `tests/docs/`）为准。
 
 ## 开发与验证
 

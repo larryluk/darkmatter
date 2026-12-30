@@ -262,6 +262,7 @@ namespace DarkMatter.App
                 var fields = new string[]
                 {
                     t.Id ?? "", hostName,
+                    t.Name ?? "",
                     t.Rp.ToString(CultureInfo.InvariantCulture),
                     t.Lp.ToString(CultureInfo.InvariantCulture),
                     t.Rhost ?? "", t.Lan ? "1" : "0", t.Status ?? "", t.Probe ?? "",

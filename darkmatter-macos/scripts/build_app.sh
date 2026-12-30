@@ -33,8 +33,8 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>暗物质</string>
   <key>CFBundleDisplayName</key><string>暗物质</string>
   <key>CFBundleIdentifier</key><string>com.darkmatter.macos</string>
-  <key>CFBundleVersion</key><string>121</string>
-  <key>CFBundleShortVersionString</key><string>1.2.1</string>
+  <key>CFBundleVersion</key><string>122</string>
+  <key>CFBundleShortVersionString</key><string>1.2.2</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>DarkMatter</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -42,7 +42,7 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>暗物质 1.2.1</string>
+  <key>NSHumanReadableCopyright</key><string>暗物质 1.2.2</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict>
 </plist>

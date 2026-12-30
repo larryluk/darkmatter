@@ -221,6 +221,13 @@ export struct HomePage {
     if (t.name && t.name.toLowerCase().indexOf(q) >= 0) {
       return true;
     }
+    const display = AppStore.tunnelDisplayName(t);
+    if (display.length > 0 && display.toLowerCase().indexOf(q) >= 0) {
+      return true;
+    }
+    if (t.web !== null && t.web.title.toLowerCase().indexOf(q) >= 0) {
+      return true;
+    }
     if (t.rhost.toLowerCase().indexOf(q) >= 0) {
       return true;
     }
@@ -450,6 +457,24 @@ export struct HomePage {
     if (q.length === 0) {
       return true;
     }
+    if ((s.name ?? '').toLowerCase().indexOf(q) >= 0) {
+      return true;
+    }
+    const sourceTunnelId = s.sourceTunnelId ?? '';
+    if (sourceTunnelId.length > 0) {
+      const st = AppStore.tunnel(sourceTunnelId);
+      if (st !== null) {
+        if ((st.name ?? '').toLowerCase().indexOf(q) >= 0) {
+          return true;
+        }
+        if (st.web !== null && st.web.title.toLowerCase().indexOf(q) >= 0) {
+          return true;
+        }
+      }
+    }
+    if (AppStore.intranetDisplayName(s).toLowerCase().indexOf(q) >= 0) {
+      return true;
+    }
     if (s.host.toLowerCase().indexOf(q) >= 0) {
       return true;
     }
@@ -653,6 +678,49 @@ export struct HomePage {
         .fontColor($r('app.color.accent'))
         .padding({ left: 10, right: 10, top: 8, bottom: 8 })
         .onClick(() => { this.restoreAll(); })
+    }
+    .width('100%')
+    .padding({ left: 12, right: 4, top: 4, bottom: 4 })
+    .margin({ bottom: 12 })
+    .borderRadius(12)
+    .backgroundColor($r('app.color.warn_soft'))
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  IntranetSyncBanner() {
+    Row({ space: 8 }) {
+      if (AppStore.intranetSyncRunning) {
+        LoadingProgress()
+          .width(16)
+          .height(16)
+          .color(Theme.color('warn'))
+          .accessibilityLevel('no')
+      } else {
+        Icon({ name: 'globe', px: 16, color: 'warn' })
+      }
+      Text(AppStore.intranetSyncBanner)
+        .fontSize(13)
+        .fontColor($r('app.color.text'))
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (!AppStore.intranetSyncRunning) {
+        if (AppStore.intranetSyncState === 'done' && AppStore.intranetSyncMatches.length > 0) {
+          Text('查看')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.accent'))
+            .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+            .onClick(() => { AppStore.openSheet('syncresult'); })
+        }
+        Text('好的')
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.accent'))
+          .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+          .onClick(() => { AppStore.dismissIntranetSyncBanner(); })
+      }
     }
     .width('100%')
     .padding({ left: 12, right: 4, top: 4, bottom: 4 })
@@ -1087,18 +1155,18 @@ export struct HomePage {
                   .width(18)
                   .height(18)
                   Column({ space: 3 }) {
-                    Text(this.intranetUrl(s))
+                    Text(AppStore.intranetDisplayName(s))
                       .width('100%')
                       .fontSize(14)
                       .fontWeight(FontWeight.Medium)
-                      .fontFamily('monospace')
                       .fontColor($r('app.color.text'))
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    Text(s.title.length > 0 ? s.title : '网页服务')
+                    Text(this.intranetUrl(s))
                       .width('100%')
                       .fontSize(12)
                       .fontColor($r('app.color.text_2'))
+                      .fontFamily('monospace')
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                   }
@@ -1114,7 +1182,7 @@ export struct HomePage {
                 .onClick(() => {
                   this.openIntranet(s);
                 })
-                .accessibilityText('内网网页 ' + this.intranetUrl(s) + '，' + s.title)
+                .accessibilityText('内网网页 ' + AppStore.intranetDisplayName(s) + '，' + this.intranetUrl(s))
                 .accessibilityRole(AccessibilityRoleType.BUTTON)
               }, (s: IntranetService) => 'dti_' + s.id + '_' + this.version)
             }
@@ -1219,26 +1287,22 @@ export struct HomePage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
       .padding({ left: 16, right: 12, top: 10, bottom: 0 })
-      Text(this.intranetUrl(s))
+      Text(AppStore.intranetDisplayName(s))
         .fontSize(18)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text'))
-        .fontFamily('monospace')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
         .padding({ left: 16, right: 16, top: 8, bottom: 0 })
-      if (s.title.length > 0) {
-        Text(s.title)
-          .fontSize(13)
-          .fontColor($r('app.color.text_2'))
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 6, bottom: 14 })
-      } else {
-        Row().height(14)
-      }
+      Text(this.intranetUrl(s))
+        .fontSize(12.5)
+        .fontColor($r('app.color.text_2'))
+        .fontFamily('monospace')
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 6, bottom: 14 })
     }
     .width('100%')
     .margin({ bottom: 12 })
@@ -1270,26 +1334,22 @@ export struct HomePage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
       .padding({ left: 12, right: 8, top: 10, bottom: 0 })
-      Text(this.intranetUrl(s))
+      Text(AppStore.intranetDisplayName(s))
         .fontSize(15.5)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text'))
-        .fontFamily('monospace')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
         .padding({ left: 12, right: 12, top: 10, bottom: 0 })
-      if (s.title.length > 0) {
-        Text(s.title)
-          .fontSize(12.5)
-          .fontColor($r('app.color.text_2'))
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .padding({ left: 12, right: 12, top: 6, bottom: 14 })
-      } else {
-        Row().height(14)
-      }
+      Text(this.intranetUrl(s))
+        .fontSize(12)
+        .fontColor($r('app.color.text_2'))
+        .fontFamily('monospace')
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 6, bottom: 14 })
     }
     .width('100%')
     .backgroundColor($r('app.color.surface'))
@@ -1345,6 +1405,13 @@ export struct HomePage {
           }
           .alignItems(VerticalAlign.Center)
         }
+        if (this.version >= 0 && AppStore.intranetSyncBanner.length > 0) {
+          Column() {
+            this.IntranetSyncBanner()
+          }
+          .width('100%')
+          .padding({ left: 24, right: 24, top: 4 })
+        }
         if (AppStore.totalTunnelCount() === 0) {
           Column() {
             Stack() {
@@ -1360,7 +1427,7 @@ export struct HomePage {
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.text'))
               .margin({ top: 18 })
-            Text('添加一台主机后，在左侧主机的更多菜单中新建隧道，\n远程服务就能在本地使用。')
+            Text(AppStore.settings.intranetEnabled === true ? '添加一台主机后，在左侧主机的更多菜单中新建隧道；\n也可以在「内网」主机的更多菜单中添加或同步网页服务。' : '添加一台主机后，在左侧主机的更多菜单中新建隧道，\n远程服务就能在本地使用。')
               .fontSize(13.5)
               .lineHeight(21.5)
               .fontColor($r('app.color.text_2'))
@@ -1412,6 +1479,13 @@ export struct HomePage {
         TopBar({ title: '隧道', leftIcon: 'menu', onLeft: () => { AppStore.openDrawer(); } }) {
           IconButton({ icon: 'plus', onTap: () => { AppStore.openAddHost(); } })
         }
+        if (this.version >= 0 && AppStore.intranetSyncBanner.length > 0) {
+          Column() {
+            this.IntranetSyncBanner()
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 4 })
+        }
         if (this.version >= 0 && AppStore.totalTunnelCount() === 0) {
           Column() {
             Image($r('app.media.startIcon'))
@@ -1425,7 +1499,7 @@ export struct HomePage {
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.text'))
               .margin({ top: 20 })
-            Text('添加一台主机后，在主机的更多菜单中新建隧道，\n远程服务就能在本地使用。')
+            Text(AppStore.settings.intranetEnabled === true ? '添加一台主机后，在主机的更多菜单中新建隧道；\n也可以在「内网」主机的更多菜单中添加或同步网页服务。' : '添加一台主机后，在主机的更多菜单中新建隧道，\n远程服务就能在本地使用。')
               .fontSize(13.5)
               .lineHeight(21.5)
               .fontColor($r('app.color.text_2'))

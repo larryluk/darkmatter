@@ -54,6 +54,8 @@ namespace DarkMatter.Core
         void RenameTunnel(string id, string name);
         void SetIntranetEnabled(bool on);
         Task AddIntranetAsync(string host, int port);
+        Task AddIntranetAsync(string host, int port, string name);
+        Task SyncIntranetAsync();
         void DeleteIntranet(string id);
         Task ClearCredentialsAsync();
         void StartTicker();

@@ -202,17 +202,28 @@ public struct IntranetService: Codable, Equatable, Identifiable {
     public var host: String
     public var port: Int
     public var scheme: String
+    /// 探测到的网页标题（不写回 name）
     public var title: String
+    /// 用户填写的服务名（只保存用户输入，绝不写入网页标题）
+    public var name: String
+    /// 同步来源的已保存主机 id
+    public var sourceHostId: String
+    /// 同步来源的隧道 id
+    public var sourceTunnelId: String
 
-    public init(id: String, host: String, port: Int, scheme: String = "http", title: String = "") {
+    public init(id: String, host: String, port: Int, scheme: String = "http", title: String = "",
+                name: String = "", sourceHostId: String = "", sourceTunnelId: String = "") {
         self.id = id
         self.host = host
         self.port = port
         self.scheme = scheme == "https" ? "https" : "http"
         self.title = title
+        self.name = name
+        self.sourceHostId = sourceHostId
+        self.sourceTunnelId = sourceTunnelId
     }
 
-    enum CodingKeys: String, CodingKey { case id, host, port, scheme, title }
+    enum CodingKeys: String, CodingKey { case id, host, port, scheme, title, name, sourceHostId, sourceTunnelId }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -222,6 +233,9 @@ public struct IntranetService: Codable, Equatable, Identifiable {
         let s = try c.decodeIfPresent(String.self, forKey: .scheme) ?? "http"
         scheme = s == "https" ? "https" : "http"
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        sourceHostId = try c.decodeIfPresent(String.self, forKey: .sourceHostId) ?? ""
+        sourceTunnelId = try c.decodeIfPresent(String.self, forKey: .sourceTunnelId) ?? ""
     }
 }
 
@@ -346,7 +360,7 @@ public struct Snapshot: Codable {
         tunnels = try c.decodeIfPresent([Tunnel].self, forKey: .tunnels) ?? []
         keys = try c.decodeIfPresent([KeyInfo].self, forKey: .keys) ?? []
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
-        meta = try c.decodeIfPresent(Meta.self, forKey: .meta) ?? Meta(version: "1.2.1", lanIp: "127.0.0.1", platform: "macOS", hostCount: 0, tunnelCount: 0, keyCount: 0)
+        meta = try c.decodeIfPresent(Meta.self, forKey: .meta) ?? Meta(version: "1.2.2", lanIp: "127.0.0.1", platform: "macOS", hostCount: 0, tunnelCount: 0, keyCount: 0)
         defaultKeys = try c.decodeIfPresent([KeyInfo].self, forKey: .defaultKeys) ?? []
         sessions = try c.decodeIfPresent([SessionInfo].self, forKey: .sessions) ?? []
         events = try c.decodeIfPresent([String: [TunnelEvent]].self, forKey: .events) ?? [:]

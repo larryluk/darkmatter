@@ -48,6 +48,9 @@ extern napi_value NapiProbeService(napi_env env, napi_callback_info info);
 // ssh_napi_key.cpp
 extern napi_value NapiGenerateRsaKey(napi_env env, napi_callback_info info);
 extern napi_value NapiNormalizeKey(napi_env env, napi_callback_info info);
+// ssh_napi_scan.cpp
+extern napi_value NapiProbeHostKey(napi_env env, napi_callback_info info);
+extern napi_value NapiProbeHostKeyBatch(napi_env env, napi_callback_info info);
 // ssh_napi_forward.cpp
 extern napi_value NapiCreateForwardPublic(napi_env env, napi_callback_info info);
 extern napi_value NapiSetForwardListenerPublic(napi_env env, napi_callback_info info);
@@ -162,6 +165,8 @@ napi_value RegisterSshNapi(napi_env env, napi_value exports) {
         {"sftpCloseFile",  nullptr, NapiSftpCloseFile,  nullptr, nullptr, nullptr, napi_default, nullptr},
         // Security
         {"getHostKeyFingerprint", nullptr, GetHostKeyFingerprint, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"probeHostKey", nullptr, NapiProbeHostKey, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"probeHostKeyBatch", nullptr, NapiProbeHostKeyBatch, nullptr, nullptr, nullptr, napi_default, nullptr},
         // Tunnel probe / key tools / port forwarding
         {"probeService", nullptr, NapiProbeService, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"generateRsaKey", nullptr, NapiGenerateRsaKey, nullptr, nullptr, nullptr, napi_default, nullptr},

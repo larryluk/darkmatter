@@ -3,7 +3,7 @@ import Foundation
 extension AppCore {
     /// 添加内网网页服务：校验 + 直接 HTTP(S) 探测，只有探测到网页服务才保存。
     /// 内网条目不保存凭据、不建立 SSH 连接、不做端口转发、不参与心跳/重连。
-    public func addIntranet(host rawHost: String, port: Int) async {
+    public func addIntranet(host rawHost: String, port: Int, name rawName: String = "") async {
         let host = rawHost.trimmingCharacters(in: .whitespacesAndNewlines)
         if host.isEmpty {
             emitIntranetFailure("请填写远程主机 IP")
@@ -33,8 +33,10 @@ extension AppCore {
             emitIntranetFailure("该内网地址已存在")
             return
         }
+        // 服务名只保存用户输入（trim 后）；title 仍保存探测到的网页标题
+        let cleanName = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         let item = IntranetService(id: DMValidation.newId("i"), host: host, port: port,
-                                   scheme: res.scheme, title: res.title)
+                                   scheme: res.scheme, title: res.title, name: cleanName)
         intranet.append(item)
         persist()
         emitState()
